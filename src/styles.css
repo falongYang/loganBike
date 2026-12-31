@@ -891,3 +891,16 @@ button[data-action="ride-record"].is-recording {
 .avatar-overrides.is-disabled { opacity: 0.38; pointer-events: none; }
 .avatar-overrides label { display: grid; gap: 5px; color: var(--lb-text-2); font-size: var(--lb-fs-label); }
 .avatar-scroll .primary-action { flex: 0 0 auto; }
+
+/* ===== 需求7：三态骑行相机 + 骑手视点档案 ===== */
+.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rider-prefs-cap { margin: 0 0 8px; color: var(--lb-text-2); font-size: var(--lb-fs-label); }
+.rider-prefs-section .option-grid { margin-bottom: 10px; }
+/* 第一人称：HUD 只留速度表 + 相机控件，其余遥测收起（规格 AC-S.6） */
+[data-ride-hud][data-hud-minimal] .hud-rank,
+[data-ride-hud][data-hud-minimal] .hud-map,
+[data-ride-hud][data-hud-minimal] .hud-env,
+[data-ride-hud][data-hud-minimal] .hud-dash .hud-side:first-of-type { display: none; }
+[data-ride-hud][data-hud-minimal] .hud-dash .gauge { width: 139px; height: 108px; transform: translateX(40px); }
+[data-ride-hud][data-hud-minimal] .gauge .num b { font-size: 30px; }
+[data-ride-hud][data-hud-minimal] .gauge .num span { font-size: var(--lb-fs-label); margin-top: 3px; }

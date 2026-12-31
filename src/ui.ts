@@ -16,6 +16,12 @@ import {
   SHOE_STYLES,
   SKIN_TONES,
 } from './avatar';
+import {
+  RIDER_CAMERA_MODES,
+  RIDER_LIMIT,
+  RIDER_NAME_MAX,
+  createRiderStore,
+} from './riders';
 import type {
   AppView,
   AttributeKey,
@@ -33,7 +39,9 @@ import type {
   PaintZone,
   RideTelemetry,
   RideWeather,
+  RideCameraMode,
   SplitMode,
+  RiderProfile,
   WheelSet
 } from './types';
 
@@ -76,6 +84,28 @@ const WEATHER_ENV: Record<Weather, { icon: string; label: string; wind: number }
   sunny: { icon: '☀', label: '晴日', wind: 2.1 },
   dusk: { icon: '🌇', label: '黄昏', wind: 1.4 },
   rain: { icon: '🌧', label: '雨夜', wind: 3.8 },
+};
+
+/** 骑行相机模式标签（需求7 HUD 视角指示）。 */
+const RIDE_CAMERA_LABELS: Record<RideCameraMode, string> = {
+  follow: '跟随',
+  front: '前方',
+  firstPerson: '第一人称',
+};
+
+const RIDER_ENUM_OPTIONS: Record<string, { values: readonly string[]; labels: Record<string, string> }> = {
+  cameraDefault: {
+    values: RIDER_CAMERA_MODES,
+    labels: { follow: '跟随视角', front: '前方视角', firstPerson: '第一人称' },
+  },
+  handedness: {
+    values: ['left', 'right'],
+    labels: { left: '左手 · 左侧把', right: '右手 · 右侧把' },
+  },
+  posture: {
+    values: ['auto', 'hoods', 'drops'],
+    labels: { auto: '自动（>38 切下把）', hoods: '握上把', drops: '握下把' },
+  },
 };
 
 
@@ -586,6 +616,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
               <div class="ride-hint"><kbd>↑</kbd>加速 <kbd>↓</kbd>刹车 <kbd>空格</kbd>摇车 <kbd>C</kbd>切换视角 <kbd>Esc</kbd>返回装车</div>
               <div class="ride-controls">
                 <button type="button" class="primary-action ride-toggle" data-action="start-ride" aria-pressed="true">结束试骑</button>
+                <button type="button" class="secondary-action" data-action="ride-camera" data-testid="ride-camera">👁 视角：跟随</button>
                 <button type="button" class="secondary-action" data-action="ride-record" aria-pressed="false">● 录制骑行</button>
                 <button type="button" class="secondary-action" data-action="return-workshop">返回装车</button>
               </div>
@@ -605,6 +636,18 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
               <div class="avatar-list" data-avatar-list></div>
               <button type="button" class="secondary-action" data-action="avatar-create">＋ 新建形象</button>
               <button type="button" class="secondary-action" data-action="avatar-photo" disabled title="照片生成将在 P1 提供">照片生成（开发中）</button>
+            </section>
+            <section class="control-section rider-list-section">
+              <div class="section-heading"><h3>骑行视点档案</h3><span data-rider-count>0 / 8 个档案</span></div>
+              <div class="avatar-list" data-rider-list></div>
+              <button type="button" class="secondary-action" data-action="rider-create">＋ 新建骑手档案</button>
+            </section>
+            <section class="control-section rider-prefs-section">
+              <div class="section-heading"><h3>视点偏好</h3><span>VIEW PREFS</span></div>
+              <p class="rider-prefs-cap" data-rider-prefs-name>—</p>
+              <div class="option-grid three-columns" data-rider-enums="cameraDefault"></div>
+              <div class="option-grid two-columns" data-rider-enums="handedness"></div>
+              <div class="option-grid three-columns" data-rider-enums="posture"></div>
             </section>
           </aside>
           <div class="avatar-editor">
@@ -1042,6 +1085,10 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   const avatarStore = createAvatarStore();
   let avatarEditId: string | null = avatarStore.getActiveAvatarId();
 
+  /* ===== 需求7：骑行视点档案 + 视点偏好（RiderProfile） ===== */
+  const riderStore = createRiderStore();
+  let riderEditId: string | null = riderStore.getCurrentId();
+
   const AVATAR_ENUM_OPTIONS: Record<string, { values: readonly string[]; labels: Record<string, string> }> = {
     'head.faceShape': {
       values: FACE_SHAPES,
@@ -1195,6 +1242,122 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     if (avatarEditId === id) avatarEditId = avatarStore.getActiveAvatarId() ?? avatarStore.getAvatars()[0]?.id ?? null;
     renderAvatarPanel();
     showToast(`形象「${record.name}」已删除`, 'info');
+  }
+
+  /* ===== 需求7：骑行视点档案管理（载入 / 删除 / 重命名 / 偏好编辑） ===== */
+  function applyRiderPrefsToBike(): void {
+    const rider = riderStore.getCurrent();
+    if (!rider) return;
+    bike.setRiderPrefs?.({ handedness: rider.handedness, posture: rider.posture, defaultCamera: rider.cameraDefault });
+    if (riding) {
+      const index = RIDER_CAMERA_MODES.indexOf(rider.cameraDefault);
+      if (index >= 0 && index !== rideCamIndex) {
+        rideCamIndex = index;
+        bike.setRideCameraMode?.(rider.cameraDefault);
+      }
+    }
+  }
+
+  function cycleRideCamera(): void {
+    rideCamIndex = (rideCamIndex + 1) % RIDER_CAMERA_MODES.length;
+    bike.setRideCameraMode?.(RIDER_CAMERA_MODES[rideCamIndex] as RideCameraMode);
+  }
+
+  function renderRideCameraHud(cameraIndex: number): void {
+    const mode = RIDER_CAMERA_MODES[Math.min(RIDER_CAMERA_MODES.length - 1, Math.max(0, cameraIndex))] ?? 'follow';
+    const button = root.querySelector<HTMLButtonElement>('[data-action="ride-camera"]');
+    if (button) button.textContent = `👁 视角：${RIDE_CAMERA_LABELS[mode]}`;
+    const hud = root.querySelector<HTMLElement>('[data-ride-hud]');
+    if (hud) hud.toggleAttribute('data-hud-minimal', mode === 'firstPerson');
+  }
+
+  function renderRiderPanel(): void {
+    const riders = riderStore.getRiders();
+    if (!riderEditId || !riders.some((item) => item.id === riderEditId)) {
+      riderEditId = riderStore.getCurrentId() ?? riders[0]?.id ?? null;
+    }
+    const currentId = riderStore.getCurrentId();
+    setText('[data-rider-count]', `${riders.length} / ${RIDER_LIMIT} 个档案`);
+    query<HTMLElement>('[data-rider-list]').innerHTML = riders
+      .map((item) => {
+        const cameraLabel = RIDE_CAMERA_LABELS[item.cameraDefault];
+        const handLabel = item.handedness === 'left' ? '左手' : '右手';
+        const postureLabel = item.posture === 'auto' ? '自动姿态' : item.posture === 'hoods' ? '握上把' : '握下把';
+        return `
+          <div class="avatar-row${item.id === riderEditId ? ' is-selected' : ''}">
+            <div class="avatar-row-main">
+              <strong>${escapeHtml(item.name)}${item.isDefault ? '<em class="avatar-badge">默认</em>' : ''}${item.id === currentId ? '<em class="avatar-badge">当前</em>' : ''}</strong>
+              <small>${cameraLabel} · ${handLabel} · ${postureLabel}</small>
+            </div>
+            <div class="avatar-row-actions">
+              <button type="button" class="text-button" data-action="rider-load" data-rider-id="${escapeHtml(item.id)}">载入</button>
+              <button type="button" class="text-button" data-action="rider-rename" data-rider-id="${escapeHtml(item.id)}">重命名</button>
+              ${riders.length > 1 ? `<button type="button" class="text-button avatar-danger" data-action="rider-delete" data-rider-id="${escapeHtml(item.id)}">删除</button>` : ''}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+    const record = riders.find((item) => item.id === riderEditId);
+    setText('[data-rider-prefs-name]', record ? `正在编辑：${record.name}` : '—');
+    root.querySelectorAll<HTMLElement>('[data-rider-enums]').forEach((group) => {
+      const key = group.dataset.riderEnums ?? '';
+      const option = RIDER_ENUM_OPTIONS[key];
+      if (!option || !record) {
+        group.innerHTML = '';
+        return;
+      }
+      const value = (record as unknown as Record<string, string>)[key] ?? '';
+      group.innerHTML = option.values
+        .map((id) => `<button type="button" data-rider-enum="${escapeHtml(key)}" data-rider-value="${escapeHtml(id)}" class="${id === value ? 'is-selected' : ''}" aria-pressed="${String(id === value)}">${escapeHtml(option.labels[id] ?? id)}</button>`)
+        .join('');
+    });
+  }
+
+  function loadRider(id: string): void {
+    const record = riderStore.getRiders().find((item) => item.id === id);
+    if (!record) return;
+    riderEditId = id;
+    riderStore.setCurrentId(id);
+    applyRiderPrefsToBike();
+    renderRiderPanel();
+    showToast(`已载入骑手档案「${record.name}」，视点偏好已生效`, 'success');
+  }
+
+  function renameRider(id: string): void {
+    const record = riderStore.getRiders().find((item) => item.id === id);
+    if (!record) return;
+    const name = window.prompt('新的骑手名称（最多 16 字）', record.name)?.trim().slice(0, RIDER_NAME_MAX);
+    if (!name || name === record.name) return;
+    riderStore.updateRider(id, { name });
+    renderRiderPanel();
+    showToast(`骑手档案已重命名为「${name}」`, 'success');
+  }
+
+  function deleteRider(id: string): void {
+    const record = riderStore.getRiders().find((item) => item.id === id);
+    if (!record) return;
+    if (riderStore.getRiders().length <= 1) {
+      showToast('至少保留 1 个骑手档案', 'warning');
+      return;
+    }
+    if (!window.confirm(`删除骑手档案「${record.name}」？该操作不可撤销。`)) return;
+    riderStore.deleteRider(id);
+    if (riderEditId === id) riderEditId = riderStore.getCurrentId() ?? riderStore.getRiders()[0]?.id ?? null;
+    applyRiderPrefsToBike();
+    renderRiderPanel();
+    showToast(`骑手档案「${record.name}」已删除`, 'info');
+  }
+
+  function createRiderProfile(): void {
+    const created = riderStore.createRider('新骑手');
+    if (!created) {
+      showToast(`骑手档案已达上限（${RIDER_LIMIT} 条），请先删除其他档案`, 'warning');
+      return;
+    }
+    riderEditId = created.id;
+    renderRiderPanel();
+    showToast('已新建骑手档案，点「载入」使其生效', 'success');
   }
 
   function mountActiveBike(): void {
@@ -1391,6 +1554,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     setText('[data-ride-clock]', `${String(Math.floor(clock / 60) % 24).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}`);
     setText('[data-ride-wind]', Math.max(0.2, WEATHER_ENV[weather].wind + Math.sin(t.time * 0.9) * 0.6).toFixed(1));
     gaugeSet(t.speed);
+    renderRideCameraHud(t.camera);
     const prog = (t.time * 0.02) % 1;
     query('[data-ride-arrow]').setAttribute(
       'transform',
@@ -1420,7 +1584,16 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     applyHudEnv();
     const activeAvatar = avatarStore.getActiveAvatar();
     if (activeAvatar) bike.setRiderAvatar?.(activeAvatar);
+    applyRiderPrefsToBike();
     bike.setRideMode(true);
+    const activeRider = riderStore.getCurrent();
+    if (activeRider) {
+      const cameraIndex = RIDER_CAMERA_MODES.indexOf(activeRider.cameraDefault);
+      if (cameraIndex > 0) {
+        rideCamIndex = cameraIndex;
+        bike.setRideCameraMode?.(activeRider.cameraDefault);
+      }
+    }
     rideLast = performance.now();
     rideRaf = requestAnimationFrame(rideLoop);
     renderRideToggle();
@@ -1448,6 +1621,21 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     const target = event.target as HTMLElement;
     const button = target.closest<HTMLButtonElement>('button');
     if (!button || button.disabled) return;
+
+    if (button.dataset.riderEnum) {
+      const key = button.dataset.riderEnum as 'cameraDefault' | 'handedness' | 'posture';
+      const value = button.dataset.riderValue ?? '';
+      const record = riderStore.getRiders().find((item) => item.id === riderEditId);
+      if (record) {
+        const updated = riderStore.updateRider(record.id, { [key]: value } as Partial<Pick<RiderProfile, 'cameraDefault' | 'handedness' | 'posture'>>);
+        if (updated) {
+          applyRiderPrefsToBike();
+          renderRiderPanel();
+          showToast(`视点偏好已保存：${RIDER_ENUM_OPTIONS[key]?.labels[value] ?? value}`, 'success');
+        }
+      }
+      return;
+    }
 
     if (button.dataset.view) {
       switchView(button.dataset.view as AppView);
@@ -1651,6 +1839,21 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         if (rideRecorder) stopRideRecording();
         else startRideRecording();
         break;
+      case 'ride-camera':
+        cycleRideCamera();
+        break;
+      case 'rider-load':
+        loadRider(button.dataset.riderId ?? '');
+        break;
+      case 'rider-rename':
+        renameRider(button.dataset.riderId ?? '');
+        break;
+      case 'rider-delete':
+        deleteRider(button.dataset.riderId ?? '');
+        break;
+      case 'rider-create':
+        createRiderProfile();
+        break;
       case 'avatar-load':
         loadAvatar(button.dataset.avatarId ?? '');
         break;
@@ -1769,8 +1972,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       event.preventDefault();
     } else if (event.code === 'KeyC') {
       if (riding) {
-        rideCamIndex = 1 - rideCamIndex;
-        bike.setRideCamera?.(rideCamIndex);
+        cycleRideCamera();
       }
     } else if (event.code === 'Escape') {
       switchView('workshop');
@@ -1787,6 +1989,8 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   applySharedFromHash();
   renderPaintTabs();
   renderAvatarPanel();
+  renderRiderPanel();
+  riderStore.subscribe(() => renderRiderPanel());
   switchView('workshop');
   store.subscribe((state) => {
     bike.update(state);

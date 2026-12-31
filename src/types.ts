@@ -139,6 +139,7 @@ export interface RideTelemetry {
   rank: number;
   riders: number;
   grade: number;
+  /** 视角模式索引：0=跟随 follow、1=前方 front、2=第一人称 firstPerson（需求7 语义扩展）。 */
   camera: number;
   drafting: boolean;
 }
@@ -157,8 +158,10 @@ export interface BikeController {
   rideTick(dt: number, input: RideInput): RideTelemetry;
   setRideWeather?(weather: RideWeather): void;
   setRideCamera?(i: number): void;
+  setRideCameraMode?(mode: RideCameraMode): void;
   setRiderAvatar?(config: AvatarConfig): void;
   getRiderAnchor?(name: RiderAnchorName): RiderAnchor | null;
+  setRiderPrefs?(prefs: RiderViewPrefs): void;
 }
 
 export type BikeControllerFactory = () => BikeController;
@@ -237,4 +240,37 @@ export type RiderAnchorName = 'head';
 export interface RiderAnchor {
   getWorldPosition(target: { x: number; y: number; z: number }): void;
   readonly uuid: string;
+}
+
+/* ===== 骑行视角系统追加类型（需求7，只增不改） ===== */
+
+/** 骑行相机模式：跟随（默认）/ 前方 / 第一人称。 */
+export type RideCameraMode = 'follow' | 'front' | 'firstPerson';
+
+/** 第一人称握把姿态：auto = 速度 >38km/h 自动切 drops。 */
+export type RidePosture = 'auto' | 'hoods' | 'drops';
+
+/** 第一人称握把侧（镜像视点横向偏移）。 */
+export type RiderHandedness = 'left' | 'right';
+
+/** 骑手视点偏好（作用于骑行相机与第一人称姿态）。 */
+export interface RiderViewPrefs {
+  handedness: RiderHandedness;
+  posture: RidePosture;
+  defaultCamera: RideCameraMode;
+}
+
+/**
+ * 骑手档案（视点偏好持久化单元，外观由 AvatarConfig 承担）。
+ * 存储 localStorage 键 logan-cycling-riders-v1，上限 8 条。
+ */
+export interface RiderProfile {
+  id: string; // `rider-` 前缀，创建后不变
+  name: string; // 显示名，≤16 字
+  handedness: RiderHandedness;
+  posture: RidePosture;
+  cameraDefault: RideCameraMode;
+  isDefault: boolean; // 全局唯一，设为默认时清其他
+  createdAt: number; // epoch ms
+  updatedAt: number; // epoch ms
 }
