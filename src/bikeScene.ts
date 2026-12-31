@@ -9,8 +9,11 @@ import type {
   BuildState,
   FocusPart,
   PaintConfig,
+  RideInput,
+  RideTelemetry,
   ViewMode,
 } from './types';
+import { computeSummary } from './store';
 
 type Rgb = [number, number, number];
 
@@ -54,6 +57,40 @@ interface CameraTween {
   toTarget: THREE.Vector3;
   elapsed: number;
   duration: number;
+}
+
+interface RideSpec {
+  vmax: number;
+  acc: number;
+}
+
+function rideSpec(id: string): RideSpec {
+  const key = id.toLowerCase();
+  if (/red|axs|sram/.test(key)) return { vmax: 52, acc: 1.15 };
+  if (/dura|ace/.test(key)) return { vmax: 50, acc: 1.1 };
+  if (/ultegra/.test(key)) return { vmax: 46, acc: 1.0 };
+  if (/105/.test(key)) return { vmax: 42, acc: 0.9 };
+  const h = hashId(key);
+  return { vmax: 42 + (h % 10), acc: 0.9 + (h % 3) * 0.1 };
+}
+
+function emptyTelemetry(): RideTelemetry {
+  return {
+    speed: 0,
+    cadence: 0,
+    power: 0,
+    time: 0,
+    dist: 0,
+    energy: 100,
+    hr: 98,
+    gap: 4.6,
+    state: '准 备',
+    rank: 9,
+    riders: 12,
+    grade: 0,
+    camera: 0,
+    drafting: false,
+  };
 }
 
 const DEFAULT_STATE: BuildState = {
@@ -596,7 +633,8 @@ export function createBikeScene(): BikeController {
   const scene = new THREE.Scene();
   const backgroundTexture = makeRadialTexture('#171221', '#060608');
   scene.background = backgroundTexture;
-  scene.fog = new THREE.Fog(0x060608, 10, 34);
+  const studioFog = new THREE.Fog(0x060608, 10, 34);
+  scene.fog = studioFog;
 
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 60);
   camera.position.set(3.2, 2.0, 4.6);
@@ -613,12 +651,16 @@ export function createBikeScene(): BikeController {
   controls.autoRotateSpeed = 0.8;
   controls.update();
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const environmentTarget = pmrem.fromScene(room, 0.04);
-  scene.environment = environmentTarget.texture;
-  room.dispose();
-  pmrem.dispose();
+  let environmentTarget: THREE.WebGLRenderTarget | null = null;
+  function ensureEnvironment(): void {
+    if (environmentTarget) return;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    environmentTarget = pmrem.fromScene(room, 0.04);
+    scene.environment = environmentTarget.texture;
+    room.dispose();
+    pmrem.dispose();
+  }
 
   const hemi = new THREE.HemisphereLight(0xdfe6ff, 0x101014, 0.25);
   scene.add(hemi);
@@ -803,6 +845,25 @@ export function createBikeScene(): BikeController {
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reducedMotion = motionQuery.matches;
 
+  let rideOn = false;
+  let rideCam = 0;
+  let rideSpeed = 0;
+  let rideT = 0;
+  let rideDist = 0;
+  let rideEnergy = 100;
+  let rideHr = 98;
+  let rideSway = 0;
+  let pedalAngle = 0;
+  let wheelAngle = 0;
+  let rideAero = 90;
+  let roadGroup: THREE.Group | null = null;
+  let chainringMeshes: THREE.Mesh[] = [];
+  let lastTelemetry: RideTelemetry = emptyTelemetry();
+  const studioCamPos = new THREE.Vector3();
+  const studioCamTarget = new THREE.Vector3();
+  const rideCamPos = new THREE.Vector3();
+  const rideCamTarget = new THREE.Vector3();
+
   function buildFrame(id: string): void {
     disposeGroup(frameGroup);
     const spec = frameSpec(id);
@@ -926,6 +987,7 @@ export function createBikeScene(): BikeController {
 
   function buildDrivetrain(id: string): void {
     disposeGroup(drivetrainGroup);
+    chainringMeshes = [];
     const spec = groupSpec(id);
     groupMetalMaterial.color.set(spec.color);
     groupMetalMaterial.roughness = spec.roughness;
@@ -943,6 +1005,7 @@ export function createBikeScene(): BikeController {
     outerRing.position.set(BB.x, BB.y, chainZ);
     outerRing.castShadow = true;
     drivetrainGroup.add(outerRing);
+    chainringMeshes.push(outerRing);
     if (!spec.onePiece) {
       const innerRing = new THREE.Mesh(
         gearGeometry(Math.max(30, spec.teeth - 16), ringRadius * 0.72, 0.03, 0.005),
@@ -951,6 +1014,7 @@ export function createBikeScene(): BikeController {
       innerRing.position.set(BB.x, BB.y, chainZ - 0.02);
       innerRing.castShadow = true;
       drivetrainGroup.add(innerRing);
+      chainringMeshes.push(innerRing);
     }
     zCylinder(drivetrainGroup, 0.035, 0.05, BB.x, BB.y, chainZ - 0.01, groupMetalMaterial, 24);
 
@@ -1176,6 +1240,7 @@ export function createBikeScene(): BikeController {
     }
     if (changed) {
       currentState = { ...state, paint: { ...state.paint } };
+      rideAero = computeSummary(currentState).attributes.aero;
       dirty = true;
     }
   }
@@ -1354,6 +1419,201 @@ export function createBikeScene(): BikeController {
     dirty = true;
   }
 
+  function buildRoad(): void {
+    if (roadGroup) return;
+    const road = new THREE.Group();
+    let seed = 987654321;
+    const rand = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const asphalt = new THREE.Mesh(
+      new THREE.PlaneGeometry(8, 300),
+      new THREE.MeshStandardMaterial({ color: 0x4a4d50, roughness: 0.95 }),
+    );
+    asphalt.rotation.x = -Math.PI / 2;
+    asphalt.position.set(0, -0.002, -80);
+    asphalt.receiveShadow = true;
+    road.add(asphalt);
+    const grass = new THREE.Mesh(
+      new THREE.PlaneGeometry(200, 300),
+      new THREE.MeshStandardMaterial({ color: 0x5d7f4e, roughness: 1 }),
+    );
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.set(0, -0.01, -80);
+    road.add(grass);
+    const dashGeo = new THREE.BoxGeometry(0.09, 0.004, 1.4);
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0xe5c53a, roughness: 0.7 });
+    for (let i = 0; i < 75; i += 1) {
+      const dash = new THREE.Mesh(dashGeo, dashMat);
+      dash.position.set(0, 0.003, -i * 4);
+      road.add(dash);
+    }
+    const edgeGeo = new THREE.BoxGeometry(0.1, 0.004, 300);
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f2, roughness: 0.8 });
+    const curbGeo = new THREE.BoxGeometry(0.18, 0.06, 300);
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x9a9a9c, roughness: 0.9 });
+    for (const side of [-1, 1]) {
+      const edge = new THREE.Mesh(edgeGeo, edgeMat);
+      edge.position.set(side * 2.4, 0.003, -80);
+      road.add(edge);
+      const curb = new THREE.Mesh(curbGeo, curbMat);
+      curb.position.set(side * 2.62, 0.02, -80);
+      curb.receiveShadow = true;
+      road.add(curb);
+    }
+    const trunkGeo = new THREE.CylinderGeometry(0.09, 0.12, 1.6, 7);
+    const leafGeo = new THREE.SphereGeometry(1.1, 8, 7);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3e6140, roughness: 1 });
+    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x53794c, roughness: 1 });
+    for (let i = 0; i < 38; i += 1) {
+      for (const side of [-1, 1]) {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+        trunk.position.y = 0.8;
+        tree.add(trunk);
+        const leaf1 = new THREE.Mesh(leafGeo, leafMat);
+        leaf1.position.y = 2.1;
+        leaf1.scale.set(1, 1.1, 1);
+        tree.add(leaf1);
+        const leaf2 = new THREE.Mesh(leafGeo, leafMat2);
+        leaf2.position.set(0.4, 1.7, 0.2);
+        leaf2.scale.setScalar(0.7);
+        tree.add(leaf2);
+        tree.position.set(side * (4.6 + rand() * 4.5), 0, -i * 8 - rand() * 3);
+        tree.scale.setScalar(0.8 + rand() * 0.7);
+        road.add(tree);
+      }
+    }
+    roadGroup = road;
+    road.visible = false;
+    scene.add(road);
+  }
+
+  function setRideMode(on: boolean): void {
+    if (disposed || on === rideOn) return;
+    rideOn = on;
+    if (on) {
+      buildRoad();
+      studioCamPos.copy(camera.position);
+      studioCamTarget.copy(controls.target);
+      if (roadGroup) roadGroup.visible = true;
+      floor.visible = false;
+      shadowCatcher.visible = false;
+      contact.visible = false;
+      scene.background = new THREE.Color(0xa8c4d6);
+      scene.fog = new THREE.Fog(0xa8c4d6, 10, 42);
+      hemi.intensity = 0.9;
+      key.intensity = 2.2;
+      fill.intensity = 0.5;
+      rim.intensity = 0.2;
+      bike.rotation.order = 'YXZ';
+      bike.rotation.set(0, Math.PI / 2, 0);
+      bike.position.set(0, 0, 0);
+      controls.enabled = false;
+      controls.autoRotate = false;
+      key.castShadow = false;
+      rideSpeed = 0;
+      rideT = 0;
+      rideDist = 0;
+      rideEnergy = 100;
+      rideHr = 98;
+      rideSway = 0;
+      pedalAngle = 0;
+      wheelAngle = 0;
+      lastTelemetry = emptyTelemetry();
+      rideCamPos.set(-2.7, 1.6, 4.4);
+      rideCamTarget.set(0, 0.62, -0.6);
+      camera.position.copy(rideCamPos);
+      controls.target.copy(rideCamTarget);
+    } else {
+      if (roadGroup) roadGroup.visible = false;
+      floor.visible = true;
+      shadowCatcher.visible = true;
+      contact.visible = true;
+      scene.background = backgroundTexture;
+      scene.fog = studioFog;
+      hemi.intensity = 0.25;
+      key.intensity = 2.4;
+      fill.intensity = 0.6;
+      rim.intensity = 0.4;
+      bike.rotation.order = 'XYZ';
+      bike.rotation.set(0, 0, 0);
+      bike.position.set(0, 0, 0);
+      frontWheelGroup.rotation.z = 0;
+      rearWheelGroup.rotation.z = 0;
+      chainringMeshes.forEach((ring) => { ring.rotation.z = 0; });
+      controls.enabled = true;
+      key.castShadow = true;
+      camera.position.copy(studioCamPos);
+      controls.target.copy(studioCamTarget);
+      controls.update();
+    }
+    dirty = true;
+  }
+
+  function setRideCamera(i: number): void {
+    rideCam = ((Math.round(i) % 2) + 2) % 2;
+    dirty = true;
+  }
+
+  function rideTick(dt: number, input: RideInput): RideTelemetry {
+    if (disposed || !rideOn) return lastTelemetry;
+    const step = clamp(dt, 0, 0.08);
+    const spec = rideSpec(currentState.groupsetId);
+    const aeroNorm = clamp((rideAero - 70) / 30, 0, 1);
+    const vmax = spec.vmax * (0.9 + aeroNorm * 0.2);
+    const acc = spec.acc * (0.9 + aeroNorm * 0.2);
+    rideT += step;
+    const accelInput = input.throttle ? acc * 9.5 * (1 - rideSpeed / vmax) : 0;
+    rideSpeed += (accelInput - (input.brake ? 16 : 0) - (input.throttle ? 0 : 1.1)) * step;
+    rideSpeed = clamp(rideSpeed, 0, vmax);
+    rideDist += (rideSpeed / 3600) * step;
+    rideEnergy = Math.max(5, rideEnergy - step * (input.throttle ? 0.5 : 0.25));
+    rideHr = Math.round(96 + rideSpeed * 1.15);
+    const v = rideSpeed;
+    const move = (v / 3.6) * step;
+    if (roadGroup) roadGroup.position.z = (roadGroup.position.z + move) % 4;
+    wheelAngle += move / 0.668;
+    frontWheelGroup.rotation.z = -wheelAngle;
+    rearWheelGroup.rotation.z = -wheelAngle;
+    pedalAngle += move * 2.4;
+    chainringMeshes.forEach((ring) => { ring.rotation.z = -pedalAngle; });
+    rideSway += step * (v > 1 ? 4 : 0);
+    const swayAmp = (input.sway ? 0.07 : 0.016) * (reducedMotion ? 0.3 : 1);
+    bike.rotation.x = Math.sin(rideSway) * swayAmp;
+    bike.position.y = Math.abs(Math.sin(rideSway * 2)) * 0.004;
+    if (rideCam === 0) {
+      rideCamPos.set(-2.7, 1.6, 4.4);
+      rideCamTarget.set(0, 0.62, -0.6);
+    } else {
+      rideCamPos.set(3.8, 1.35, 1.4);
+      rideCamTarget.set(0, 0.7, 0);
+    }
+    const follow = reducedMotion ? 1 : 1 - Math.exp(-step * 4);
+    camera.position.lerp(rideCamPos, follow);
+    controls.target.lerp(rideCamTarget, follow);
+    lastTelemetry = {
+      speed: v,
+      cadence: Math.round(v * 1.85),
+      power: Math.round(v * v * 0.115),
+      time: rideT,
+      dist: rideDist,
+      energy: rideEnergy,
+      hr: rideHr,
+      gap: 4.6 - Math.min(4, v * 0.05),
+      state: input.sway ? '摇 车' : v > 35 ? '领 骑' : v > 1 ? '巡 航' : '准 备',
+      rank: v > 40 ? 1 : v > 32 ? 2 : v > 24 ? 4 : v > 12 ? 6 : v > 1 ? 9 : 12,
+      riders: 12,
+      grade: Math.round(Math.sin(rideT * 0.05) * 2),
+      camera: rideCam,
+      drafting: v > 20,
+    };
+    dirty = true;
+    return lastTelemetry;
+  }
+
   function snapshot(): string {
     if (disposed) return '';
     resize();
@@ -1393,7 +1653,7 @@ export function createBikeScene(): BikeController {
     backgroundTexture.dispose();
     floorTexture.dispose();
     contactTexture.dispose();
-    environmentTarget.dispose();
+    environmentTarget?.dispose();
     renderer.renderLists.dispose();
     renderer.dispose();
     canvas.remove();
@@ -1407,6 +1667,7 @@ export function createBikeScene(): BikeController {
   buildCockpit(currentState.frameId);
   applyPaint(currentState.paint);
   lastPaintSignature = paintSignature(currentState.paint);
+  rideAero = computeSummary(currentState).attributes.aero;
 
   document.addEventListener('visibilitychange', onVisibility);
   motionQuery.addEventListener('change', onMotionChange);
@@ -1415,6 +1676,11 @@ export function createBikeScene(): BikeController {
   canvas.addEventListener('webglcontextrestored', onContextRestored);
   controls.autoRotate = false;
   rafId = requestAnimationFrame(tick);
+  window.setTimeout(() => {
+    if (disposed) return;
+    ensureEnvironment();
+    dirty = true;
+  }, 0);
 
-  return { mount, update, setViewMode, focus, setAutoRotate, resize, snapshot, dispose };
+  return { mount, update, setViewMode, focus, setAutoRotate, resize, snapshot, dispose, setRideMode, rideTick, setRideCamera };
 }

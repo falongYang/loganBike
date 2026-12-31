@@ -1,4 +1,4 @@
-export type AppView = 'workshop' | 'paint' | 'fitting';
+export type AppView = 'workshop' | 'paint' | 'fitting' | 'hud';
 export type Axle = 'front' | 'rear';
 export type FocusPart = 'frame' | 'frontWheel' | 'rearWheel' | 'drivetrain' | 'cockpit';
 export type ViewMode = 'full' | 'detail' | 'exploded';
@@ -109,6 +109,29 @@ export interface BikeStore {
   resetPaint(): void;
 }
 
+export interface RideInput {
+  throttle: boolean;
+  brake: boolean;
+  sway: boolean;
+}
+
+export interface RideTelemetry {
+  speed: number;
+  cadence: number;
+  power: number;
+  time: number;
+  dist: number;
+  energy: number;
+  hr: number;
+  gap: number;
+  state: string;
+  rank: number;
+  riders: number;
+  grade: number;
+  camera: number;
+  drafting: boolean;
+}
+
 export interface BikeController {
   mount(container: HTMLElement): void;
   update(state: BuildState): void;
@@ -118,6 +141,9 @@ export interface BikeController {
   resize(): void;
   snapshot(): string;
   dispose(): void;
+  setRideMode(on: boolean): void;
+  rideTick(dt: number, input: RideInput): RideTelemetry;
+  setRideCamera?(i: number): void;
 }
 
 export type BikeControllerFactory = () => BikeController;

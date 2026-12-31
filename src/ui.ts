@@ -12,6 +12,7 @@ import type {
   PaintFinish,
   PaintMaterial,
   PaintZone,
+  RideTelemetry,
   SplitMode,
   WheelSet
 } from './types';
@@ -110,6 +111,11 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   let fittingAttributes: Attributes = cloneAttributes(summary.attributes);
   let fittingWeight = summary.weight;
   let fittingPrice = summary.price;
+  let riding = false;
+  let rideRaf = 0;
+  let rideLast = 0;
+  let rideCamIndex = 0;
+  const rideKeys = { throttle: false, brake: false, sway: false };
 
   const frameButtons = frames.map((frame) => `
     <button type="button" class="frame-option" data-frame-id="${escapeHtml(frame.id)}" aria-pressed="false">
@@ -167,6 +173,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         <button type="button" role="tab" data-view="workshop" aria-selected="true"><span>01</span>装车工坊</button>
         <button type="button" role="tab" data-view="paint" aria-selected="false"><span>02</span>涂装工坊</button>
         <button type="button" role="tab" data-view="fitting" aria-selected="false"><span>03</span>赛道内改装</button>
+        <button type="button" role="tab" data-view="hud" aria-selected="false"><span>04</span>骑行 HUD</button>
       </nav>
     </header>
 
@@ -414,6 +421,63 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
               <button type="button" class="text-button fit-return" data-action="return-workshop">返回装车</button>
               <button type="button" class="secondary-action" data-action="cancel-fit">取消试装</button>
               <button type="button" class="primary-action" data-action="confirm-fit">确认安装</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="app-page hud-page" data-page="hud" aria-label="骑行 HUD" hidden>
+        <div class="hud-shell instrument-frame">
+          <div class="studio-stage hud-stage">
+            <div class="bike-stage" data-bike-stage="hud" aria-label="试骑三维场景"></div>
+            <div class="ride-hud" data-ride-hud>
+              <div class="hud-rank">
+                <div class="rk"><b data-ride-rank>9</b><span>/ <i data-ride-riders>12</i></span></div>
+                <div class="tm hud-card">⏱ <span data-ride-time>00:00.0</span></div>
+                <div class="gap hud-card"><span class="dot-front">●</span>前车 —<span class="dot-rear">●</span>后车 <em data-ride-gap>4.6s</em> <span data-ride-draft>领骑破风</span></div>
+              </div>
+              <div class="hud-map hud-card">
+                <svg width="190" height="120" viewBox="0 0 196 128" fill="none" aria-hidden="true">
+                  <path d="M36 96 C14 74 22 38 58 26 C98 12 152 16 170 46 C186 74 166 102 130 110 C92 118 52 118 36 96 Z" stroke="rgba(255,255,255,.3)" stroke-width="7"/>
+                  <path d="M36 96 C14 74 22 38 58 26 C98 12 152 16 170 46 C186 74 166 102 130 110 C92 118 52 118 36 96 Z" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+                  <path data-ride-map-prog d="M58 26 C98 12 152 16 170 46 C182 66 172 90 150 102" stroke="#e0342b" stroke-width="4" stroke-linecap="round"/>
+                  <g><rect x="46" y="18" width="10" height="10" fill="#fff"/><path d="M46 18h5v5h-5zM51 23h5v5h-5z" fill="#111"/></g>
+                  <g data-ride-arrow transform="translate(150,44) rotate(38)"><path d="M0 -9 L14 0 L0 9 L4 0 Z" fill="#e0342b" stroke="#fff" stroke-width="1.4"/></g>
+                  <circle cx="64" cy="24" r="4" fill="#8fb8e8" stroke="#fff" stroke-width="1.2"/>
+                </svg>
+                <div class="cap">小川藏线 · 赛段 2/4</div>
+              </div>
+              <div class="hud-env hud-card"><span>☀ <b>晴日</b></span><span class="sep">|</span><span>侧风 <b>2.1</b> m/s</span><span class="sep">|</span><span data-ride-clock>14:32</span></div>
+              <div class="hud-dash">
+                <div class="hud-side hud-card">
+                  <div class="big"><b data-ride-cadence>0</b><span>RPM</span></div>
+                  <div class="tag" data-ride-state>准 备</div>
+                  <div class="vline"></div>
+                  <div class="sm"><span>功率</span><b data-ride-power>0 W</b></div>
+                  <div class="sm"><span>坡度</span><b data-ride-grade>0%</b></div>
+                </div>
+                <div class="gauge">
+                  <svg viewBox="0 0 232 180" data-ride-gauge aria-hidden="true">
+                    <circle cx="116" cy="92" r="86" fill="rgba(8,10,12,.78)" stroke="rgba(255,255,255,.14)" stroke-width="1.5"/>
+                    <g data-ride-ticks></g>
+                    <path data-ride-base fill="none" stroke="rgba(255,255,255,.14)" stroke-width="7" stroke-linecap="round"/>
+                    <path data-ride-arc fill="none" stroke="#e0342b" stroke-width="7" stroke-linecap="round"/>
+                    <line data-ride-needle stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+                    <circle cx="116" cy="92" r="7" fill="#fff"/>
+                  </svg>
+                  <div class="num"><b data-testid="ride-speed" data-ride-speed>0</b><span>KM/H</span></div>
+                </div>
+                <div class="hud-side hud-card">
+                  <div class="energy"><div class="bar"><i data-ride-energy-bar></i></div><div class="lb"><span>⚡ 能量</span><b data-ride-energy>100%</b></div></div>
+                  <div class="vline"></div>
+                  <div class="sm"><span>心率</span><b data-ride-hr>98 bpm</b></div>
+                  <div class="sm"><span>已骑行</span><b data-ride-dist>0.0 km</b></div>
+                </div>
+              </div>
+              <div class="ride-hint"><kbd>↑</kbd>加速 <kbd>↓</kbd>刹车 <kbd>空格</kbd>摇车 <kbd>C</kbd>切换视角 <kbd>Esc</kbd>返回装车</div>
+              <div class="ride-controls">
+                <button type="button" class="primary-action ride-toggle" data-action="start-ride" aria-pressed="true">结束试骑</button>
+                <button type="button" class="secondary-action" data-action="return-workshop">返回装车</button>
+              </div>
             </div>
           </div>
         </div>
@@ -768,7 +832,9 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   }
 
   function switchView(view: AppView): void {
+    const previousView = currentView;
     if (view === 'fitting' && currentView !== 'fitting') captureFittingBaseline();
+    if (previousView === 'hud' && view !== 'hud') stopRide();
     currentView = view;
     root.querySelectorAll<HTMLElement>('[data-page]').forEach((page) => {
       const active = page.dataset.page === view;
@@ -790,9 +856,10 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       ? query('[data-fitting-summary-slot]')
       : query('[data-workshop-summary-slot]');
     summarySlot.append(sharedSummary);
-    sharedSummary.hidden = view === 'paint';
-    document.title = `LOGAN CYCLING CLUB · ${view === 'workshop' ? '装车工坊' : view === 'paint' ? '涂装工坊' : '赛道内改装'}`;
+    sharedSummary.hidden = view === 'paint' || view === 'hud';
+    document.title = `LOGAN CYCLING CLUB · ${view === 'workshop' ? '装车工坊' : view === 'paint' ? '涂装工坊' : view === 'fitting' ? '赛道内改装' : '骑行 HUD'}`;
     mountActiveBike();
+    if (view === 'hud') startRide();
     renderState(store.getState());
   }
 
@@ -820,6 +887,122 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     } catch {
       showToast('暂时无法生成摄影图片，请稍后重试');
     }
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function gaugePoint(r: number, deg: number): [number, number] {
+    const a = (deg * Math.PI) / 180;
+    return [116 + r * Math.sin(a), 92 - r * Math.cos(a)];
+  }
+  function gaugeTheta(v: number): number {
+    return -120 + (Math.min(120, Math.max(0, v)) / 120) * 240;
+  }
+  function gaugeArc(r: number, d1: number, d2: number): string {
+    const p1 = gaugePoint(r, d1);
+    const p2 = gaugePoint(r, d2);
+    return `M ${p1[0].toFixed(2)} ${p1[1].toFixed(2)} A ${r} ${r} 0 ${(d2 - d1) > 180 ? 1 : 0} 1 ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+  }
+  function buildGauge(): void {
+    const ticks = query('[data-ride-ticks]');
+    ticks.replaceChildren();
+    for (let v = 0; v <= 120; v += 5) {
+      const big = v % 20 === 0;
+      const theta = gaugeTheta(v);
+      const a = gaugePoint(big ? 66 : 70, theta);
+      const b = gaugePoint(big ? 76 : 74, theta);
+      const line = document.createElementNS(SVG_NS, 'line');
+      line.setAttribute('x1', String(a[0]));
+      line.setAttribute('y1', String(a[1]));
+      line.setAttribute('x2', String(b[0]));
+      line.setAttribute('y2', String(b[1]));
+      line.setAttribute('stroke', big ? '#fff' : 'rgba(255,255,255,.38)');
+      line.setAttribute('stroke-width', big ? '2.4' : '1.4');
+      ticks.append(line);
+      if (big) {
+        const p = gaugePoint(50, theta);
+        const text = document.createElementNS(SVG_NS, 'text');
+        text.setAttribute('x', String(p[0]));
+        text.setAttribute('y', String(p[1]));
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('dominant-baseline', 'central');
+        text.setAttribute('fill', 'rgba(255,255,255,.72)');
+        text.setAttribute('font-size', '10');
+        text.textContent = String(v);
+        ticks.append(text);
+      }
+    }
+    query('[data-ride-base]').setAttribute('d', gaugeArc(80, -120, 120));
+    gaugeSet(0);
+  }
+  function gaugeSet(v: number): void {
+    query('[data-ride-arc]').setAttribute('d', gaugeArc(80, -120, gaugeTheta(v)));
+    const np = gaugePoint(62, gaugeTheta(v));
+    const needle = query('[data-ride-needle]');
+    needle.setAttribute('x1', '116');
+    needle.setAttribute('y1', '92');
+    needle.setAttribute('x2', String(np[0]));
+    needle.setAttribute('y2', String(np[1]));
+  }
+  function formatRideTime(t: number): string {
+    const m = Math.floor(t / 60);
+    const s = t % 60;
+    return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
+  }
+  function updateHud(t: RideTelemetry): void {
+    setText('[data-ride-rank]', t.rank);
+    setText('[data-ride-riders]', t.riders);
+    setText('[data-ride-time]', formatRideTime(t.time));
+    setText('[data-ride-gap]', `${t.gap.toFixed(1)}s`);
+    setText('[data-ride-draft]', t.drafting ? '领骑破风' : '跟风保存');
+    setText('[data-ride-cadence]', t.cadence);
+    setText('[data-ride-state]', t.state);
+    setText('[data-ride-power]', `${t.power} W`);
+    setText('[data-ride-grade]', `${t.grade}%`);
+    setText('[data-testid="ride-speed"]', Math.round(t.speed));
+    setText('[data-ride-energy]', `${Math.round(t.energy)}%`);
+    query<HTMLElement>('[data-ride-energy-bar]').style.width = `${t.energy}%`;
+    setText('[data-ride-hr]', `${t.hr} bpm`);
+    setText('[data-ride-dist]', `${t.dist.toFixed(1)} km`);
+    gaugeSet(t.speed);
+    const prog = (t.time * 0.02) % 1;
+    query('[data-ride-arrow]').setAttribute(
+      'transform',
+      `translate(${(150 - prog * 90).toFixed(1)},${(44 + prog * 58).toFixed(1)}) rotate(${(38 + prog * 90).toFixed(1)})`,
+    );
+  }
+  function rideLoop(now: number): void {
+    if (!riding) return;
+    rideRaf = requestAnimationFrame(rideLoop);
+    const dt = Math.min(0.08, (now - rideLast) / 1000);
+    rideLast = now;
+    updateHud(bike.rideTick(dt, rideKeys));
+  }
+  function renderRideToggle(): void {
+    const button = query<HTMLButtonElement>('[data-action="start-ride"]');
+    button.textContent = riding ? '结束试骑' : '开始试骑';
+    button.setAttribute('aria-pressed', String(riding));
+    button.classList.toggle('is-selected', riding);
+  }
+  function startRide(): void {
+    if (riding) return;
+    riding = true;
+    rideKeys.throttle = false;
+    rideKeys.brake = false;
+    rideKeys.sway = false;
+    bike.setRideMode(true);
+    rideLast = performance.now();
+    rideRaf = requestAnimationFrame(rideLoop);
+    renderRideToggle();
+  }
+  function stopRide(): void {
+    if (!riding) return;
+    riding = false;
+    cancelAnimationFrame(rideRaf);
+    rideKeys.throttle = false;
+    rideKeys.brake = false;
+    rideKeys.sway = false;
+    bike.setRideMode(false);
+    renderRideToggle();
   }
 
   root.addEventListener('click', (event) => {
@@ -998,6 +1181,10 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       case 'return-workshop':
         switchView('workshop');
         break;
+      case 'start-ride':
+        if (riding) stopRide();
+        else startRide();
+        break;
     }
   });
 
@@ -1039,6 +1226,34 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     if (currentView === 'fitting') cancelFitting();
   });
 
+  document.addEventListener('keydown', (event) => {
+    if (currentView !== 'hud') return;
+    if (event.code === 'ArrowUp') {
+      rideKeys.throttle = true;
+      event.preventDefault();
+    } else if (event.code === 'ArrowDown') {
+      rideKeys.brake = true;
+      event.preventDefault();
+    } else if (event.code === 'Space') {
+      rideKeys.sway = true;
+      event.preventDefault();
+    } else if (event.code === 'KeyC') {
+      if (riding) {
+        rideCamIndex = 1 - rideCamIndex;
+        bike.setRideCamera?.(rideCamIndex);
+      }
+    } else if (event.code === 'Escape') {
+      switchView('workshop');
+    }
+  });
+
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'ArrowUp') rideKeys.throttle = false;
+    else if (event.code === 'ArrowDown') rideKeys.brake = false;
+    else if (event.code === 'Space') rideKeys.sway = false;
+  });
+
+  buildGauge();
   renderPaintTabs();
   switchView('workshop');
   store.subscribe((state) => {
