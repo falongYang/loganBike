@@ -13,7 +13,7 @@ const log = (...a) => { console.log(new Date().toTimeString().slice(0, 8), ...a)
 function head() { return execSync('git -C ' + ROOT + ' log --oneline -1').toString().trim(); }
 function sessionState() {
   try {
-    const raw = execSync(`zstd -dc "${SESSION}" 2>/dev/null`).toString();
+    const raw = execSync(`zstd -dc "${SESSION}" 2>/dev/null`, { maxBuffer: 64 * 1024 * 1024 }).toString();
     const lines = raw.split('\n').filter(Boolean);
     let turn = 0; let lastStart = 0; let lastEnd = 0; let lastEvt = 0;
     for (const l of lines.slice(-60)) {

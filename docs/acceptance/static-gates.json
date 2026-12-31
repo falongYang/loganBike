@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-01T02:54:40+08:00",
+    "generatedAt": "2027-01-01T03:10:25+08:00",
     "script": "tools/acceptance/static-gates.mjs",
     "target": "apps/uniapp/src（最终交付形态）",
     "spec": "docs/spec/视觉打磨规范.md §五 A(9)/B(15)/C(10)/D(3) = 37 条",
@@ -48,7 +48,7 @@
       "title": "全局 CSS 无 font-size <10px（rpx 换算：375px 视口 1rpx=0.5px）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src 下 7 个 .vue/.css/.scss；font-size 声明 56 处，最小 font-size: 20rpx → 10px @apps/uniapp/src/pages/fitting/fitting.vue:534"
+        "apps/uniapp/src 下 7 个 .vue/.css/.scss；font-size 声明 56 处，最小 font-size: 20rpx → 10px @apps/uniapp/src/pages/fitting/fitting.vue:536"
       ],
       "note": "按 375px 基准换算，20rpx=10px 恰达红线；更窄屏（<375px）会缩到 <10px，需实测。全部 unit 为 rpx：rpx/px。",
       "specRef": "docs/spec/视觉打磨规范.md:321"
@@ -97,9 +97,9 @@
       "title": "styles 中无对 .bike-stage canvas 的 filter（hue-rotate/saturate 已移除）",
       "status": "FAIL",
       "evidence": [
-        "apps/uniapp/src/pages/fitting/fitting.vue:402",
-        "apps/uniapp/src/pages/fitting/fitting.vue:406",
-        "apps/uniapp/src/pages/fitting/fitting.vue:410"
+        "apps/uniapp/src/pages/fitting/fitting.vue:404",
+        "apps/uniapp/src/pages/fitting/fitting.vue:408",
+        "apps/uniapp/src/pages/fitting/fitting.vue:412"
       ],
       "note": "uniapp 交付形态中不存在旧 styles.css 的天气滤镜（旧实现整体未迁移）；同时也不存在任何 CSS 天气效果，天气观感完全取决于 3D applyRideWeather。",
       "specRef": "docs/spec/视觉打磨规范.md:325"
@@ -352,9 +352,9 @@
       "title": "圆角仅出现 token 五档（4/6/8/10/14px），无 7/9/11px 残留",
       "status": "FAIL",
       "evidence": [
-        "apps/uniapp/src/pages/fitting/fitting.vue:507 14rpx → 7px",
-        "apps/uniapp/src/pages/fitting/fitting.vue:547 3px → 3px",
-        "apps/uniapp/src/pages/fitting/fitting.vue:655 14rpx → 7px",
+        "apps/uniapp/src/pages/fitting/fitting.vue:509 14rpx → 7px",
+        "apps/uniapp/src/pages/fitting/fitting.vue:549 3px → 3px",
+        "apps/uniapp/src/pages/fitting/fitting.vue:657 14rpx → 7px",
         "apps/uniapp/src/pages/hud/hud.vue:632 7rpx → 3.5px",
         "apps/uniapp/src/pages/hud/hud.vue:692 10rpx → 5px",
         "apps/uniapp/src/pages/hud/hud.vue:719 14rpx → 7px",
@@ -384,7 +384,7 @@
       "title": "过渡时长仅 {120ms, 180ms, 300ms, 500ms}，缓动仅三个 ease token",
       "status": "FAIL",
       "evidence": [
-        "apps/uniapp/src/pages/fitting/fitting.vue:397（transition: filter 0.4s ease;）",
+        "apps/uniapp/src/pages/fitting/fitting.vue:399（transition: filter 0.4s ease;）",
         "apps/uniapp/src/pages/hud/hud.vue:589（transition: transform 0.12s linear;）",
         "apps/uniapp/src/pages/hud/hud.vue:593（transition: none;）"
       ],
@@ -480,7 +480,7 @@
       "title": "prefers-reduced-motion 下：3D 补间直落终点、toast/swatch 无动画、rec-pulse 停止",
       "status": "UNKNOWN",
       "evidence": [
-        "apps/uniapp/src/pages/fitting/fitting.vue:300",
+        "apps/uniapp/src/pages/fitting/fitting.vue:302",
         "apps/uniapp/src/pages/hud/hud.vue:136",
         "apps/uniapp/src/lib/bikeScene.ts:846（motionQuery = matchMedia('(prefers-reduced-motion: reduce)')）",
         "apps/uniapp/src/lib/bikeScene.ts:847（motionQuery.matches 使用）",
