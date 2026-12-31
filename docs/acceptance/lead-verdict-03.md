@@ -31,7 +31,8 @@
 3. **F-NEW-001 贴合建议、F-NEW-002 兼容性检查（均 P0）**及 M1 其余项（撤销重做、对比、导出、车库增强、分享粘贴导入、HUD 成就）；F-NEW-011 车把/码表/码表架分类开放（P2）。
 4. **静态视觉红线 A 组 5 FAIL / 2 UNKNOWN** 与 C/D 组（uni-app 无 `--lb-*` token、hover/active/focus-visible、圆角/阴影/时长规范）。
 5. **视觉级 V1–V8 三档目检评分**（metallic/pearl/crackle 工艺、道路 7m 两车道、虚线 2m/4m、路缘石 0.10–0.15m、护栏/标志/建筑剪影、天气插值 ≥400ms、雨天 key 强度）。
-6. **GitHub 推送受阻**：03:00 起本机网络直连 github.com 超时，Clash Verge 服务在但 mixed-port 7897 未监听，`git push` 未完成（`origin/main` 仍为 `56d1f9e`）；本地 `7a81bbf` + 热修提交待网络恢复后补推，推送后须 `ls-remote` 对拍 SHA。
+6. **GitHub 推送**：02:54–03:00 期间直连 github.com 超时（Clash mixed-port 7897 未监听），开发会话重试后于 03:00:52 **推送成功**，远端 HEAD = `59fe1fb`（含 7a81bbf 第二批 + 交付总热修 59fe1fb）。开发会话已注意到该热修提交并复核其门禁（tsc / build / e2e）。
+
 
 ## 4. 下一步
 
