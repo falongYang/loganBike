@@ -41,10 +41,11 @@ while (Date.now() - t0 < 900_000) {
 log('watch stop reason:', reason || 'timeout');
 
 const run = (cmd, args, timeout = 300_000) => {
-  const r = spawnSync(cmd, args, { cwd: ROOT, timeout, encoding: 'utf8', env: { ...process.env, ROUND: '2' } });
+  const r = spawnSync(cmd, args, { cwd: ROOT, timeout, encoding: 'utf8', env: { ...process.env, ROUND: process.env.ROUND || '2' } });
   return (r.stdout || '') + (r.stderr || '');
 };
-let out = run('node', ['tools/acceptance/run-all.mjs', '--out', 'gate-round2']);
-log('=== gate-round2 ===\n' + out.split('\n').filter((l) => /FAIL|PASS|判定|未通过|指纹|stable|UNKNOWN|tsc|阻断/.test(l)).slice(0, 40).join('\n'));
+const GATE = process.env.GATE_OUT || 'gate-round2';
+let out = run('node', ['tools/acceptance/run-all.mjs', '--out', GATE]);
+log('=== ' + GATE + ' ===\n' + out.split('\n').filter((l) => /FAIL|PASS|判定|未通过|指纹|stable|UNKNOWN|tsc|阻断/.test(l)).slice(0, 40).join('\n'));
 out = run('node', ['tools/acceptance/dynamic-round1.mjs'], 360_000);
 log('=== dynamic-round1 ===\n' + out.split('\n').filter((l) => /结论|\| (W|P|F|H|R|U)/.test(l)).join('\n'));
