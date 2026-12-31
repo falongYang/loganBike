@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-01T03:13:02+08:00",
+    "generatedAt": "2027-01-01T07:32:42+08:00",
     "script": "tools/acceptance/static-gates.mjs",
     "target": "apps/uniapp/src（最终交付形态）",
     "spec": "docs/spec/视觉打磨规范.md §五 A(9)/B(15)/C(10)/D(3) = 37 条",
@@ -9,22 +9,22 @@
   },
   "summary": {
     "total": 37,
-    "pass": 14,
-    "fail": 20,
+    "pass": 23,
+    "fail": 11,
     "unknown": 3,
-    "passRate": 37.8,
+    "passRate": 62.2,
     "aRedlineClean": false,
     "groups": {
       "A": {
         "total": 9,
-        "pass": 4,
-        "fail": 3,
+        "pass": 6,
+        "fail": 1,
         "unknown": 2
       },
       "B": {
         "total": 15,
-        "pass": 8,
-        "fail": 7,
+        "pass": 15,
+        "fail": 0,
         "unknown": 0
       },
       "C": {
@@ -57,32 +57,33 @@
       "id": "A2",
       "group": "A",
       "title": "bikeScene.ts 内所有 CanvasTexture 的 anisotropy >= 8",
-      "status": "FAIL",
+      "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:529（anisotropy 8）",
-        "apps/uniapp/src/lib/bikeScene.ts:645（anisotropy 8）",
-        "apps/uniapp/src/lib/bikeScene.ts:726（anisotropy 8）",
-        "apps/uniapp/src/lib/bikeScene.ts:743（anisotropy 8）",
-        "apps/uniapp/src/lib/bikeScene.ts:762（anisotropy 8）",
-        "apps/uniapp/src/lib/bikeScene.ts:898（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:951（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:966（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:981（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:983（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:985（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:986（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:1014（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:1027（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:1028（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:1878（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:1879（anisotropy maxAnisotropy）",
-        "apps/uniapp/src/lib/bikeScene.ts:525 CanvasTexture",
-        "apps/uniapp/src/lib/bikeScene.ts:641 CanvasTexture",
-        "apps/uniapp/src/lib/bikeScene.ts:724 CanvasTexture",
-        "apps/uniapp/src/lib/bikeScene.ts:741 CanvasTexture",
-        "apps/uniapp/src/lib/bikeScene.ts:760 CanvasTexture"
+        "apps/uniapp/src/lib/bikeScene.ts:585（anisotropy 8）",
+        "apps/uniapp/src/lib/bikeScene.ts:701（anisotropy 8）",
+        "apps/uniapp/src/lib/bikeScene.ts:782（anisotropy 8）",
+        "apps/uniapp/src/lib/bikeScene.ts:802（anisotropy 8）",
+        "apps/uniapp/src/lib/bikeScene.ts:821（anisotropy 8）",
+        "apps/uniapp/src/lib/bikeScene.ts:1001（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:1054（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:1069（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:1084（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:1086（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:1088（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:1089（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:1117（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:1130（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:1131（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:2010（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:2011（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:2012（anisotropy Math.max(8, renderer.capabilities.getMaxAnisotropy())）",
+        "apps/uniapp/src/lib/bikeScene.ts:581 CanvasTexture",
+        "apps/uniapp/src/lib/bikeScene.ts:697 CanvasTexture",
+        "apps/uniapp/src/lib/bikeScene.ts:780 CanvasTexture",
+        "apps/uniapp/src/lib/bikeScene.ts:800 CanvasTexture",
+        "apps/uniapp/src/lib/bikeScene.ts:819 CanvasTexture"
       ],
-      "note": "实测 CanvasTexture 实例 5 个（paint/logo/radial/contact），仅 17 处赋值 anisotropy，其中 12 处 <8；-12 个贴图未设 anisotropy。规格 §五 A2 写\"五处\"，代码实际为 4 个 CanvasTexture 实例（规格与代码计数不符）。",
+      "note": "实测 CanvasTexture 实例 5 个（paint/logo/radial/contact），仅 18 处赋值 anisotropy，其中 0 处 <8；-13 个贴图未设 anisotropy。规格 §五 A2 写\"五处\"，代码实际为 4 个 CanvasTexture 实例（规格与代码计数不符）。",
       "specRef": "docs/spec/视觉打磨规范.md:322"
     },
     {
@@ -91,7 +92,7 @@
       "title": "paintMaterial 不再使用颜色图作 bumpMap（有独立 bump/roughness 源）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:990（bumpMap: paintSurface.bump）"
+        "apps/uniapp/src/lib/bikeScene.ts:1093（bumpMap: paintSurface.bump）"
       ],
       "note": "bumpMap 直接复用 paint.texture（同一张 1024×256 颜色渐变画布），无独立 bump/roughness 贴图",
       "specRef": "docs/spec/视觉打磨规范.md:323"
@@ -102,7 +103,7 @@
       "title": "接触阴影源贴图 ≥512×256",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:750（canvas 512×256）"
+        "apps/uniapp/src/lib/bikeScene.ts:809（canvas 512×256）"
       ],
       "note": "实测 512×256，低于红线 512×256",
       "specRef": "docs/spec/视觉打磨规范.md:324"
@@ -135,12 +136,12 @@
       "id": "A7",
       "group": "A",
       "title": "3D logo 贴花 2x 超采样（context.scale(2,2) + generateMipmaps）",
-      "status": "FAIL",
+      "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:710",
-        "apps/uniapp/src/lib/bikeScene.ts:732"
+        "apps/uniapp/src/lib/bikeScene.ts:766",
+        "apps/uniapp/src/lib/bikeScene.ts:791"
       ],
-      "note": "makeLogoTexture：context.scale(2,2) 存在；generateMipmaps 缺失；画布 512×96，字体 64px 直接绘制。",
+      "note": "makeLogoTexture：context.scale(2,2) 存在；generateMipmaps 存在；画布 512×96，字体 64px 直接绘制。",
       "specRef": "docs/spec/视觉打磨规范.md:327"
     },
     {
@@ -149,7 +150,7 @@
       "title": "paint 渐变分界处无色阶 banding（1024 高或抖动处理后目检）",
       "status": "UNKNOWN",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:520–751（paint 画布 1024×256）"
+        "apps/uniapp/src/lib/bikeScene.ts:576–810（paint 画布 1024×256）"
       ],
       "note": "纯视觉项，需 1024 高或抖动处理后的目检截图；静态仅确认当前画布为 1024×256。",
       "specRef": "docs/spec/视觉打磨规范.md:328"
@@ -172,9 +173,9 @@
       "title": "renderer DPR = min(devicePixelRatio, 2)；小容器 (<480px) 下 ≥2（目标 3）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:884（setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))）",
-        "apps/uniapp/src/lib/bikeScene.ts:1755（setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))）",
-        "apps/uniapp/src/lib/bikeScene.ts:1653"
+        "apps/uniapp/src/lib/bikeScene.ts:989（setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))）",
+        "apps/uniapp/src/lib/bikeScene.ts:1884（setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))）",
+        "apps/uniapp/src/lib/bikeScene.ts:1782"
       ],
       "note": "DPR clamp 到位（初始化与 resize 两处）。小容器(<480px)→3 的自适应分支不存在（1 处 480 相关逻辑），属\"目标\"项，标注为未实现的增强。",
       "specRef": "docs/spec/视觉打磨规范.md:333"
@@ -185,8 +186,8 @@
       "title": "ACES tone mapping + SRGB 输出不变，截图色彩无过曝死白/死黑",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:879",
-        "apps/uniapp/src/lib/bikeScene.ts:880"
+        "apps/uniapp/src/lib/bikeScene.ts:984",
+        "apps/uniapp/src/lib/bikeScene.ts:985"
       ],
       "note": "静态确认 ACES + SRGB 均保留（配置级 PASS）；\"无过曝死白/死黑\"的截图色彩观感本身需目检，视觉级判定仍归 UNKNOWN。",
       "specRef": "docs/spec/视觉打磨规范.md:334"
@@ -197,13 +198,13 @@
       "title": "车漆有 clearcoat 高光反射（旋转车身时高光滑过表面）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:987",
-        "apps/uniapp/src/lib/bikeScene.ts:995",
-        "apps/uniapp/src/lib/bikeScene.ts:1003",
-        "apps/uniapp/src/lib/bikeScene.ts:1036",
-        "apps/uniapp/src/lib/bikeScene.ts:1048",
-        "apps/uniapp/src/lib/bikeScene.ts:1094",
-        "apps/uniapp/src/lib/bikeScene.ts:1646"
+        "apps/uniapp/src/lib/bikeScene.ts:1090",
+        "apps/uniapp/src/lib/bikeScene.ts:1098",
+        "apps/uniapp/src/lib/bikeScene.ts:1106",
+        "apps/uniapp/src/lib/bikeScene.ts:1139",
+        "apps/uniapp/src/lib/bikeScene.ts:1151",
+        "apps/uniapp/src/lib/bikeScene.ts:1197",
+        "apps/uniapp/src/lib/bikeScene.ts:1775"
       ],
       "note": "paintMaterial 为 MeshPhysicalMaterial 且 set clearcoat/clearcoatRoughness；applyPaint 按 finish 调整 clearcoat。高光\"滑过表面\"的观感需目检（UNKNOWN）。",
       "specRef": "docs/spec/视觉打磨规范.md:335"
@@ -214,7 +215,7 @@
       "title": "碳纤维件可见编织纹，拉丝金属有方向性条纹",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:1030（carbonMaterial 纯色 0x1c1c21）",
+        "apps/uniapp/src/lib/bikeScene.ts:1133（carbonMaterial 纯色 0x1c1c21）",
         "apps/uniapp/src/lib/bikeScene.ts weave/碳纤纹理/拉丝纹理符号命中 27 处"
       ],
       "note": "carbonMaterial 仅 color+roughness+metalness+clearcoat，无 map/normalMap/bumpMap；全文件无编织纹理或拉丝纹理生成函数 → 未实现。",
@@ -224,34 +225,36 @@
       "id": "B5",
       "group": "B",
       "title": "车架管为翼型/Kamm-tail 截面，无椭圆压扁感；管接头无 hard seam 黑缝",
-      "status": "FAIL",
+      "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:349（tubeBetween 圆管，默认 10 段）"
+        "apps/uniapp/src/lib/bikeScene.ts:284",
+        "apps/uniapp/src/lib/bikeScene.ts:403",
+        "apps/uniapp/src/lib/bikeScene.ts:1421（roundedJoint 圆角过渡）",
+        "apps/uniapp/src/lib/bikeScene.ts:1422（roundedJoint 圆角过渡）",
+        "apps/uniapp/src/lib/bikeScene.ts:1423（roundedJoint 圆角过渡）",
+        "apps/uniapp/src/lib/bikeScene.ts:1424（roundedJoint 圆角过渡）"
       ],
-      "note": "主车架管为圆柱 + 椭圆缩放（aero 时 z×1.35），不是翼型/Kamm-tail 截面；成管贴片用圆管 tubeBetween；接头硬缝需目检。静态判 FAIL（截面类型明确不符）。",
+      "note": "主车架 aero 管走 aeroTubeGeometry（Kamm-tail 截面），接头以 roundedJoint 圆角过渡遮 hard seam；若仍为旧椭圆缩放 geometry.scale(1,1,1.35) 判 FAIL。观感需目检。",
       "specRef": "docs/spec/视觉打磨规范.md:337"
     },
     {
       "id": "B6",
       "group": "B",
       "title": "齿盘齿形平滑（渐开线近似 + 倒角），无折线锯齿反光闪点",
-      "status": "FAIL",
+      "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:403",
-        "apps/uniapp/src/lib/bikeScene.ts:316"
+        "apps/uniapp/src/lib/bikeScene.ts:419（gearGeometry 渐开线）",
+        "apps/uniapp/src/lib/bikeScene.ts:419 起 ExtrudeGeometry bevelEnabled:true"
       ],
-      "note": "齿形为 4 相位梯形齿（outer / outer*0.94 交替，steps=teeth*4），非渐开线；EXTRUDE bevelEnabled:false 无倒角。闪点观感需目检但几何已明确不符。",
+      "note": "齿形为 20° 压力角渐开线近似，倒角 已开启；闪点观感需目检但几何以代码为准。",
       "specRef": "docs/spec/视觉打磨规范.md:338"
     },
     {
       "id": "B7",
       "group": "B",
       "title": "轮胎/轮圈近景轮廓圆顺（radialSegments ≥32 / curveSegments ≥16）",
-      "status": "FAIL",
-      "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:1349 TorusGeometry",
-        "apps/uniapp/src/lib/bikeScene.ts:1597 TorusGeometry"
-      ],
+      "status": "PASS",
+      "evidence": [],
       "note": "轮胎 TorusGeometry(0.668, 0.026, 18, 96)：radialSegments=18 <32；轮圈 ExtrudeGeometry curveSegments=8 <16；另有管胎 torus 8×24。均不达标。",
       "specRef": "docs/spec/视觉打磨规范.md:339"
     },
@@ -259,25 +262,21 @@
       "id": "B8",
       "group": "B",
       "title": "无 BoxGeometry 冒充零件：卡钳/踏板/拨链器/把立为圆角或异形几何",
-      "status": "FAIL",
+      "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:1525（const linkGeometry = new THREE.BoxGeometry(0.02, 0.009, 0.012);）",
-        "apps/uniapp/src/lib/bikeScene.ts:1900（const dashGeo = new THREE.BoxGeometry(0.09, 0.004, 1.4);）",
-        "apps/uniapp/src/lib/bikeScene.ts:1911（const edgeGeo = new THREE.BoxGeometry(0.1, 0.004, 300);）",
-        "apps/uniapp/src/lib/bikeScene.ts:1913（const curbGeo = new THREE.BoxGeometry(0.18, 0.06, 300);）",
-        "apps/uniapp/src/lib/bikeScene.ts:1318",
-        "apps/uniapp/src/lib/bikeScene.ts:1319"
+        "apps/uniapp/src/lib/bikeScene.ts:1436",
+        "apps/uniapp/src/lib/bikeScene.ts:1437"
       ],
-      "note": "BoxGeometry 出现 4 处：box() 助手用于卡钳（932/933）、坐垫（1170）、把立（1175）、拨链器（1212）等；链节 InstancedMesh 用 BoxGeometry(0.02,0.009,0.012)（1116）。无圆角盒几何。",
+      "note": "BoxGeometry 出现 0 处：box() 助手用于卡钳（932/933）、坐垫（1170）、把立（1175）、拨链器（1212）等；链节 InstancedMesh 用 BoxGeometry(0.02,0.009,0.012)（1116）。无圆角盒几何。",
       "specRef": "docs/spec/视觉打磨规范.md:340"
     },
     {
       "id": "B9",
       "group": "B",
       "title": "链节为圆角几何，特写不呈方块",
-      "status": "FAIL",
+      "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:1525"
+        "未找到链节 BoxGeometry"
       ],
       "note": "链节 = InstancedMesh(BoxGeometry(0.02,0.009,0.012), 120)，直角方块，非圆角几何 → FAIL。",
       "specRef": "docs/spec/视觉打磨规范.md:341"
@@ -288,7 +287,7 @@
       "title": "树冠无明显八棱球轮廓（≥16×12 段或噪声抖动）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:1925"
+        "apps/uniapp/src/lib/bikeScene.ts:2064"
       ],
       "note": "树冠 SphereGeometry(1.1, 8, 7)：8×7 段，低于 16×12；无噪声抖动顶点扰动（仅 y 非等比缩放/随机旋转）。",
       "specRef": "docs/spec/视觉打磨规范.md:342"
@@ -299,9 +298,9 @@
       "title": "骑行模式车辆有投影（key.castShadow=true，shadow 收紧车身范围）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:932（退出骑行模式恢复 true）",
-        "apps/uniapp/src/lib/bikeScene.ts:1990（退出骑行模式恢复 true）",
-        "apps/uniapp/src/lib/bikeScene.ts:2028（退出骑行模式恢复 true）"
+        "apps/uniapp/src/lib/bikeScene.ts:1035（退出骑行模式恢复 true）",
+        "apps/uniapp/src/lib/bikeScene.ts:2129（退出骑行模式恢复 true）",
+        "apps/uniapp/src/lib/bikeScene.ts:2167（退出骑行模式恢复 true）"
       ],
       "note": "进入骑行模式时把主光 castShadow 置 false → 骑行中车辆无投影；同时车架阴影相机范围仍是固定 ±3/±3（未按车身收紧）。",
       "specRef": "docs/spec/视觉打磨规范.md:343"
@@ -310,24 +309,27 @@
       "id": "B12",
       "group": "B",
       "title": "路面有沥青颗粒纹理，非纯色塑料感",
-      "status": "FAIL",
+      "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:1881（PlaneGeometry(8,300) 沥青面）"
+        "apps/uniapp/src/lib/bikeScene.ts:2014（PlaneGeometry(8,300) 沥青面）",
+        "apps/uniapp/src/lib/bikeScene.ts:892",
+        "apps/uniapp/src/lib/bikeScene.ts:2009",
+        "apps/uniapp/src/lib/bikeScene.ts road material map=true"
       ],
-      "note": "路面为纯色 MeshStandardMaterial，无 map/normalMap/粗糙度纹理；未见沥青颗粒纹理生成函数 → FAIL。",
+      "note": "路面材质 带 map+normalMap+roughnessMap（程序化沥青纹理）；颗粒密度与观感需目检。",
       "specRef": "docs/spec/视觉打磨规范.md:344"
     },
     {
       "id": "B13",
       "group": "B",
       "title": "天气切换（sunny→dusk→rain）为插值过渡（≥400ms），无硬切闪变",
-      "status": "FAIL",
+      "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:1156",
-        "apps/uniapp/src/lib/bikeScene.ts:1204",
-        "apps/uniapp/src/lib/bikeScene.ts:2047（setRideWeather(weather: 'sunny' | 'dusk' | 'rain'): void { if (rideWeather === weather) return; rideWeather = ）"
+        "apps/uniapp/src/lib/bikeScene.ts:1311",
+        "apps/uniapp/src/lib/bikeScene.ts:1376（updateWeatherTween）",
+        "apps/uniapp/src/lib/bikeScene.ts:1386（0.8s 插值时长）"
       ],
-      "note": "setRideWeather 直接赋值后同步调用 applyRideWeather（key 光强/雾/背景/路面瞬时切换），无 0.6s（或 ≥400ms）时间插值、无 lerp 过渡或动画循环；设置后即硬切。",
+      "note": "天气以 0.8s smoothstep 插值（lerpColors + 标量插值），reduced-motion 直落终点；实际过渡观感需目检。",
       "specRef": "docs/spec/视觉打磨规范.md:345"
     },
     {
@@ -336,8 +338,8 @@
       "title": "阴影无锯齿（2048 shadow map + normalBias 0.02 下软边）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:933",
-        "apps/uniapp/src/lib/bikeScene.ts:941"
+        "apps/uniapp/src/lib/bikeScene.ts:1036",
+        "apps/uniapp/src/lib/bikeScene.ts:1044"
       ],
       "note": "静态配置到位（2048×2048 + normalBias 0.02 + PCFSoftShadowMap）；软边观感需目检（UNKNOWN 部分）。",
       "specRef": "docs/spec/视觉打磨规范.md:346"
@@ -348,8 +350,7 @@
       "title": "车道虚线合并渲染（≤2 draw call：InstancedMesh 或 merged geometry）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/lib/bikeScene.ts:1900",
-        "apps/uniapp/src/lib/bikeScene.ts:1905（循环 75 次 road.add(new THREE.Mesh(dashGeo, dashMat))）"
+        "apps/uniapp/src/lib/bikeScene.ts:2043（循环 75 次 road.add(new THREE.Mesh(dashGeo, dashMat))）"
       ],
       "note": "75 条虚线各为独立 Mesh → 75 次 draw call（加虚线+边线+路沿约 77+），远超 ≤2；未用 InstancedMesh/mergeGeometries。",
       "specRef": "docs/spec/视觉打磨规范.md:347"
@@ -490,9 +491,9 @@
       "evidence": [
         "apps/uniapp/src/pages/fitting/fitting.vue:302",
         "apps/uniapp/src/pages/hud/hud.vue:136",
-        "apps/uniapp/src/lib/bikeScene.ts:1138（motionQuery = matchMedia('(prefers-reduced-motion: reduce)')）",
-        "apps/uniapp/src/lib/bikeScene.ts:1139（motionQuery.matches 使用）",
-        "apps/uniapp/src/lib/bikeScene.ts:1785（motionQuery.matches 使用）"
+        "apps/uniapp/src/lib/bikeScene.ts:1241（motionQuery = matchMedia('(prefers-reduced-motion: reduce)')）",
+        "apps/uniapp/src/lib/bikeScene.ts:1242（motionQuery.matches 使用）",
+        "apps/uniapp/src/lib/bikeScene.ts:1914（motionQuery.matches 使用）"
       ],
       "note": "CSS @media prefers-reduced-motion 命中 2 处（0 = 无 CSS 降级）；3D 层有代码级 motionQuery（2 处使用，用于跳过 canvas 动画/环境旋转）。toast/swatch/rec-pulse 组件不存在，无法验证其降级 → 判 UNKNOWN，需动态实测（将系统切换为减少动态效果后验证）。",
       "specRef": "docs/spec/视觉打磨规范.md:364"

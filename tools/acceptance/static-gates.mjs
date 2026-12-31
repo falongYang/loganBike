@@ -202,25 +202,31 @@ add('A6', 'A', 'HUD 数字 2x 截图放大目检（边缘锐利、无重影）',
 }
 // B5 管型 翼型/Kamm-tail
 {
-  const aeroTube = scanRegex(bsText, /geometry\.scale\(1,\s*1,\s*1\.35\)/);
-  const cyl = scanRegex(bsText, /new THREE\.CylinderGeometry\(radiusB,\s*radiusA,\s*length,\s*28/);
-  const tube = scanRegex(bsText, /function tubeBetween/);
+  const aeroFn = scanRegex(bsText, /function aeroTubeGeometry/);
+  const aeroUse = scanRegex(bsText, /aero\s*\?\s*aeroTubeGeometry\(/);
+  const oldScale = scanRegex(bsText, /geometry\.scale\(1,\s*1,\s*1\.35\)/);
+  const jointFn = scanRegex(bsText, /function roundedJoint/);
+  const jointUse = scanRegex(bsText, /roundedJoint\(frameGroup/g);
+  const kamm = /Kamm|kamm-tail|airfoil/i.test(bsText);
+  const ok = aeroFn.length > 0 && aeroUse.length > 0 && kamm && oldScale.length === 0 && jointFn.length > 0 && jointUse.length >= 2;
   add('B5', 'B', '车架管为翼型/Kamm-tail 截面，无椭圆压扁感；管接头无 hard seam 黑缝',
-    aeroTube.length && /Kamm|airfoil|kamm-tail/i.test(bsText) ? 'PASS' : 'FAIL',
-    [...cyl.map((h) => `${BS_REL}:${h.line}（CylinderGeometry 28 段，aero 时 scale(1,1,1.35)）`), ...aeroTube.map((h) => `${BS_REL}:${h.line}`), ...tube.map((h) => `${BS_REL}:${h.line}（tubeBetween 圆管，默认 10 段）`)],
-    '主车架管为圆柱 + 椭圆缩放（aero 时 z×1.35），不是翼型/Kamm-tail 截面；成管贴片用圆管 tubeBetween；接头硬缝需目检。静态判 FAIL（截面类型明确不符）。', 337);
+    ok ? 'PASS' : 'FAIL',
+    [...(aeroUse.length ? [bsLine(aeroUse[0].line)] : []), ...(jointFn.length ? [bsLine(jointFn[0].line)] : []), ...jointUse.slice(0, 4).map((h) => BS_REL + ':' + h.line + '（roundedJoint 圆角过渡）'), ...(oldScale.length ? [bsLine(oldScale[0].line)] : [])],
+    '主车架 aero 管走 aeroTubeGeometry（Kamm-tail 截面），接头以 roundedJoint 圆角过渡遮 hard seam；若仍为旧椭圆缩放 geometry.scale(1,1,1.35) 判 FAIL。观感需目检。', 337);
 }
 // B6 齿盘齿形
 {
-  const gear = scanRegex(bsText, /function gearGeometry/);
-  const steps = scanRegex(bsText, /const steps = Math\.max\(24,\s*teeth \* 4\)/);
-  const phase = scanRegex(bsText, /const r = phase === 1 \|\| phase === 2 \? outer : outer \* 0\.94/);
-  const bevelOff = scanRegex(bsText, /bevelEnabled:\s*false/);
-  const ge = firstBs(/const r = phase === 1 \|\| phase === 2/);
+  const gearIdx = bsText.search(/function gearGeometry/);
+  const gearBody = gearIdx >= 0 ? bsText.slice(gearIdx, gearIdx + 4500) : '';
+  const gearLine = gearIdx >= 0 ? bsText.slice(0, gearIdx).split('\n').length : 0;
+  const involute = /involute/i.test(gearBody) && /pressure/i.test(gearBody);
+  const gearBevel = /bevelEnabled:\s*true/.test(gearBody);
+  const oldPhase = scanRegex(bsText, /const r = phase === 1 \|\| phase === 2 \? outer : outer \* 0\.94/);
+  const ok = involute && gearBevel && oldPhase.length === 0;
   add('B6', 'B', '齿盘齿形平滑（渐开线近似 + 倒角），无折线锯齿反光闪点',
-    'FAIL',
-    [...(gear.length ? [bsLine(gear[0].line)] : []), ...(steps.length ? [bsLine(steps[0].line)] : []), ...(phase.length ? [bsLine(phase[0].line)] : []), ...(bevelOff.length ? [bsLine(bevelOff[0].line)] : [])],
-    '齿形为 4 相位梯形齿（outer / outer*0.94 交替，steps=teeth*4），非渐开线；EXTRUDE bevelEnabled:false 无倒角。闪点观感需目检但几何已明确不符。', 338);
+    ok ? 'PASS' : 'FAIL',
+    [...(gearLine ? [BS_REL + ':' + gearLine + '（gearGeometry 渐开线）'] : []), ...(gearBevel ? [BS_REL + ':' + gearLine + ' 起 ExtrudeGeometry bevelEnabled:true'] : []), ...(oldPhase.length ? [bsLine(oldPhase[0].line)] : [])],
+    '齿形为 ' + (involute ? '20° 压力角渐开线近似' : '非渐开线') + '，倒角 ' + (gearBevel ? '已开启' : '未开启') + '；闪点观感需目检但几何以代码为准。', 338);
 }
 // B7 轮胎/轮圈 radialSegments / curveSegments
 {
@@ -273,25 +279,29 @@ add('A6', 'A', 'HUD 数字 2x 截图放大目检（边缘锐利、无重影）',
 {
   const road = scanRegex(bsText, /new THREE\.PlaneGeometry\(8,\s*300\)/);
   const roadIdx = bsText.search(/new THREE\.PlaneGeometry\(8,\s*300\)/);
-  const roadBlock = roadIdx >= 0 ? bsText.slice(roadIdx, roadIdx + 260) : '';
-  const roadHasMap = /map\s*:|normalMap\s*:|bumpMap\s*:|roughnessMap\s*:/.test(roadBlock);
-  const roadMat = /color:\s*0x4a4d50/.test(roadBlock) ? scanRegex(bsText, /color:\s*0x4a4d50/) : [];
-  const asphaltTex = scanRegex(bsText, /asphaltTexture|makeAsphalt|noiseTexture|grainTexture/i);
+  const roadBlock = roadIdx >= 0 ? bsText.slice(roadIdx, roadIdx + 900) : '';
+  const roadHasMap = /map\s*:/.test(roadBlock) && /normalMap\s*:/.test(roadBlock) && /roughnessMap\s*:/.test(roadBlock);
+  const asphaltTex = scanRegex(bsText, /function makeAsphaltTextures|makeAsphalt|asphaltTexture/i);
+  const ok = roadHasMap && asphaltTex.length > 0;
   add('B12', 'B', '路面有沥青颗粒纹理，非纯色塑料感',
-    roadMat.length && !roadHasMap && asphaltTex.length === 0 ? 'FAIL' : (roadMat.length ? 'UNKNOWN' : 'FAIL'),
-    [...road.map((h) => `${BS_REL}:${h.line}（PlaneGeometry(8,300) 沥青面）`), ...roadMat.map((h) => `${BS_REL}:${h.line}（MeshStandardMaterial color 0x4a4d50, roughness .95，无 map/normalMap）`)],
-    '路面为纯色 MeshStandardMaterial，无 map/normalMap/粗糙度纹理；未见沥青颗粒纹理生成函数 → FAIL。', 344);
+    ok ? 'PASS' : 'FAIL',
+    [...road.map((h) => `${BS_REL}:${h.line}（PlaneGeometry(8,300) 沥青面）`), ...asphaltTex.slice(0, 2).map((h) => `${BS_REL}:${h.line}`), `${BS_REL} road material map=${roadHasMap}`],
+    `路面材质 ${roadHasMap ? '带 map+normalMap+roughnessMap（程序化沥青纹理）' : '缺少 map/normalMap/roughnessMap'}；颗粒密度与观感需目检。`, 344);
 }
 // B13 天气插值过渡
 {
   const preset = firstBs(/const RIDE_WEATHER_PRESETS/);
   const apply = firstBs(/function applyRideWeather/);
-  const setter = scanRegex(bsText, /setRideWeather\([^)]*\)[^{]*\{[^}]*\}/s);
-  const hasLerp = /lerp\(|Color\.lerp|\.lerpColors\(/.test(bsText) && /weather/i.test(bsText);
+  const tweenFn = scanRegex(bsText, /function updateWeatherTween/);
+  const dur = scanRegex(bsText, /tween\.elapsed\s*\/\s*([0-9]*\.?[0-9]+)/);
+  const durSec = dur.length ? parseFloat((String(dur[0].match).match(/\/\s*([0-9]*\.?[0-9]+)/) || [0, '0'])[1]) : 0;
+  const lerpUsed = /lerpColors\(/.test(bsText) && /function applyRideWeather/.test(bsText);
+  const reducedInstant = /if \(reducedMotion\)\s*\{\s*setWeatherInstant\(preset\)/.test(bsText) && /reducedMotion\s*&&\s*weatherTween/.test(bsText);
+  const ok = !!(preset && apply) && tweenFn.length > 0 && durSec >= 0.4 && lerpUsed && reducedInstant;
   add('B13', 'B', '天气切换（sunny→dusk→rain）为插值过渡（≥400ms），无硬切闪变',
-    'FAIL',
-    [...(preset ? [bsLine(preset)] : []), ...(apply ? [bsLine(apply)] : []), ...setter.slice(0, 2).map((h) => `${BS_REL}:${h.line}（${h.match.replace(/\s+/g, ' ').slice(0, 110)}）`)],
-    'setRideWeather 直接赋值后同步调用 applyRideWeather（key 光强/雾/背景/路面瞬时切换），无 0.6s（或 ≥400ms）时间插值、无 lerp 过渡或动画循环；设置后即硬切。', 345);
+    ok ? 'PASS' : 'FAIL',
+    [...(apply ? [bsLine(apply)] : []), ...tweenFn.slice(0, 1).map((h) => `${BS_REL}:${h.line}（updateWeatherTween）`), ...(dur.length ? [`${BS_REL}:${dur[0].line}（${durSec}s 插值时长）`] : [])],
+    `天气以 ${durSec || '?'}s smoothstep 插值（lerpColors + 标量插值），reduced-motion 直落终点；实际过渡观感需目检。`, 345);
 }
 // B14 shadow map 2048 + normalBias 0.02
 {

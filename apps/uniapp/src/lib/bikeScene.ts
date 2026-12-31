@@ -400,27 +400,83 @@ function box(
   return mesh;
 }
 
+function roundedJoint(
+  parent: THREE.Group,
+  center: THREE.Vector3,
+  radius: number,
+  material: THREE.Material,
+): THREE.Mesh {
+  // Rounded lug filling tube junctions so the weld seams do not read as a hard
+  // black crease where aero and round tubes meet.
+  const lug = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 16), material);
+  lug.position.copy(center);
+  lug.castShadow = true;
+  lug.receiveShadow = true;
+  parent.add(lug);
+  return lug;
+}
+
 function gearGeometry(
   teeth: number,
   outer: number,
   inner: number,
   thickness: number,
 ): THREE.ExtrudeGeometry {
+  // Involute approximation with a 20° pressure angle: outer = addendum radius,
+  // pitch radius rp = outer * N / (N + 2), module m = 2 * outer / (N + 2) and
+  // root radius rf = rp - 1.25 m. Each flank samples the involute inv(r) =
+  // tan(alpha) - alpha from the root (base circle when undercut) to the tip,
+  // with a rounded tip land and root arc, so teeth reflect smoothly instead of
+  // sparkling like a polyline sawtooth.
+  const pressure = (20 * Math.PI) / 180;
+  const pitchRadius = (outer * teeth) / (teeth + 2);
+  const module = (2 * outer) / (teeth + 2);
+  const rootRadius = Math.max(inner + 0.0015, pitchRadius - 1.25 * module);
+  const baseRadius = pitchRadius * Math.cos(pressure);
+  const halfPitch = Math.PI / (2 * teeth);
+  const invPitch = Math.tan(pressure) - pressure;
+  const halfAngleAt = (radius: number): number => {
+    const ratio = Math.min(1, baseRadius / Math.max(radius, 1e-6));
+    const alpha = Math.acos(ratio);
+    const involute = Math.tan(alpha) - alpha;
+    return Math.max(0.0005, halfPitch + invPitch - involute);
+  };
+  const flankSamples = 4;
+  const tipSamples = 2;
+  const rootSamples = 3;
   const shape = new THREE.Shape();
-  // Graduated tooth profile: 8 samples per tooth, sine-style flank envelope with a
-  // rounded tip plateau instead of a 4-phase polyline sawtooth.
-  const root = outer * 0.94;
-  const steps = Math.max(48, teeth * 8);
-  for (let i = 0; i <= steps; i += 1) {
-    const angle = (i / steps) * Math.PI * 2;
-    const s = (i % 8) / 8;
-    const flankUp = smoothstep(0.05, 0.38, s);
-    const flankDown = 1 - smoothstep(0.62, 0.95, s);
-    const r = root + (outer - root) * (flankUp * flankDown);
-    const x = Math.cos(angle) * r;
-    const y = Math.sin(angle) * r;
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
+  let first = true;
+  const addPoint = (angle: number, radius: number): void => {
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    if (first) {
+      shape.moveTo(x, y);
+      first = false;
+    } else {
+      shape.lineTo(x, y);
+    }
+  };
+  const pitchStep = (Math.PI * 2) / teeth;
+  const tipHalf = halfAngleAt(outer);
+  const rootHalf = halfAngleAt(rootRadius);
+  for (let i = 0; i < teeth; i += 1) {
+    const center = i * pitchStep;
+    for (let j = 0; j < flankSamples; j += 1) {
+      const radius = rootRadius + (outer - rootRadius) * (j / (flankSamples - 1));
+      addPoint(center - halfAngleAt(radius), radius);
+    }
+    for (let j = 1; j <= tipSamples; j += 1) {
+      addPoint(center - tipHalf + (2 * tipHalf * j) / (tipSamples + 1), outer);
+    }
+    for (let j = flankSamples - 1; j >= 0; j -= 1) {
+      const radius = rootRadius + (outer - rootRadius) * (j / (flankSamples - 1));
+      addPoint(center + halfAngleAt(radius), radius);
+    }
+    const rootStart = center + rootHalf;
+    const gapMid = center + Math.PI / teeth;
+    for (let j = 1; j <= rootSamples; j += 1) {
+      addPoint(rootStart + ((gapMid - rootStart) * j) / (rootSamples + 1), rootRadius);
+    }
   }
   shape.closePath();
   const hole = new THREE.Path();
@@ -432,7 +488,7 @@ function gearGeometry(
     bevelThickness: 0.0008,
     bevelSize: 0.0006,
     bevelSegments: 2,
-    curveSegments: 12,
+    curveSegments: 24,
   });
   geometry.translate(0, 0, -thickness / 2);
   return geometry;
@@ -709,7 +765,7 @@ function drawPaintBump(
 
 function makeLogoTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  // 2x supersampled: 1024x192 backing store, drawing coords in the 512x96 space.
+  // 2x supersampled: 1024x192 backing store, 512x96 drawing space.
   canvas.width = 1024;
   canvas.height = 192;
   const context = canvas.getContext('2d');
@@ -724,6 +780,9 @@ function makeLogoTexture(): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   return texture;
 }
 
@@ -830,13 +889,19 @@ function makeCarbonTextures(): { map: THREE.CanvasTexture; roughnessMap: THREE.C
   return { map: colorMap.texture, roughnessMap: roughMap.texture };
 }
 
-function makeAsphaltTextures(): { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
-  // Grain speckle + wheel-track polish bands (spec 3.2 route B, group 4).
+function makeAsphaltTextures(): {
+  map: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+  normalMap: THREE.CanvasTexture;
+} {
+  // Grain speckle + wheel-track polish bands + a height-derived tangent-space
+  // normal map (spec 3.2 route B, group 4).
   const size = 512;
   const colorMap = makeGrayCanvasTexture(size, size);
   colorMap.texture.colorSpace = THREE.SRGBColorSpace;
   const roughMap = makeGrayCanvasTexture(size, size);
-  for (const entry of [colorMap, roughMap]) {
+  const normalEntry = makeGrayCanvasTexture(size, size);
+  for (const entry of [colorMap, roughMap, normalEntry]) {
     entry.texture.wrapS = THREE.RepeatWrapping;
     entry.texture.wrapT = THREE.RepeatWrapping;
   }
@@ -854,6 +919,15 @@ function makeAsphaltTextures(): { map: THREE.CanvasTexture; roughnessMap: THREE.
   rContext.fillRect(0, 0, size, size);
   rContext.fillStyle = '#c0c0c0';
   rContext.fillRect(size * 0.3, 0, size * 0.4, size);
+  // Height field (0..1): lower in the polished wheel tracks, grain pebbles punch
+  // small aggregate bumps so the asphalt catches raking light.
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const inTrack = x >= size * 0.3 && x < size * 0.7;
+      height[y * size + x] = inTrack ? 0.42 : 0.55;
+    }
+  }
   for (let i = 0; i < 14000; i += 1) {
     const x = random() * size;
     const y = random() * size;
@@ -863,10 +937,41 @@ function makeAsphaltTextures(): { map: THREE.CanvasTexture; roughnessMap: THREE.
     cContext.fillRect(x, y, d, d);
     rContext.fillStyle = shade > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(20,20,20,0.10)';
     rContext.fillRect(x, y, d, d);
+    const delta = shade > 0.5 ? 0.3 : -0.24;
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const span = Math.max(1, Math.ceil(d));
+    for (let gy = 0; gy < span; gy += 1) {
+      for (let gx = 0; gx < span; gx += 1) {
+        const px = (ix + gx) % size;
+        const py = (iy + gy) % size;
+        height[py * size + px] = Math.min(1, Math.max(0, height[py * size + px] + delta));
+      }
+    }
   }
+  const nContext = normalEntry.context;
+  const image = nContext.createImageData(size, size);
+  const strength = 3.2;
+  const sampleHeight = (x: number, y: number): number =>
+    height[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = (sampleHeight(x - 1, y) - sampleHeight(x + 1, y)) * strength;
+      const dy = (sampleHeight(x, y - 1) - sampleHeight(x, y + 1)) * strength;
+      const length = Math.hypot(dx, dy, 1);
+      const offset = (y * size + x) * 4;
+      image.data[offset] = Math.round(((dx / length) * 0.5 + 0.5) * 255);
+      image.data[offset + 1] = Math.round(((dy / length) * 0.5 + 0.5) * 255);
+      image.data[offset + 2] = Math.round(((1 / length) * 0.5 + 0.5) * 255);
+      image.data[offset + 3] = 255;
+    }
+  }
+  nContext.putImageData(image, 0, 0);
+  normalEntry.texture.needsUpdate = true;
   colorMap.texture.repeat.set(4, 60);
   roughMap.texture.repeat.set(4, 60);
-  return { map: colorMap.texture, roughnessMap: roughMap.texture };
+  normalEntry.texture.repeat.set(4, 60);
+  return { map: colorMap.texture, roughnessMap: roughMap.texture, normalMap: normalEntry.texture };
 }
 
 export function createBikeScene(): BikeController {
@@ -883,8 +988,6 @@ export function createBikeScene(): BikeController {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(1, 1, false);
-  const maxAnisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
-
   const canvas = renderer.domElement;
   canvas.dataset.testid = 'bike-canvas';
   canvas.style.display = 'block';
@@ -895,7 +998,7 @@ export function createBikeScene(): BikeController {
   const scene = new THREE.Scene();
   const backgroundTexture = makeRadialTexture('#171221', '#060608');
   scene.background = backgroundTexture;
-  backgroundTexture.anisotropy = maxAnisotropy;
+  backgroundTexture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
   const studioFog = new THREE.Fog(0x060608, 10, 34);
   scene.fog = studioFog;
 
@@ -948,7 +1051,7 @@ export function createBikeScene(): BikeController {
   scene.add(rim);
 
   const floorTexture = makeRadialTexture('#1a1a22', '#060608');
-  floorTexture.anisotropy = maxAnisotropy;
+  floorTexture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
   const floorMaterial = new THREE.MeshBasicMaterial({ map: floorTexture });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
@@ -963,7 +1066,7 @@ export function createBikeScene(): BikeController {
   scene.add(shadowCatcher);
 
   const contactTexture = makeContactTexture();
-  contactTexture.anisotropy = maxAnisotropy;
+  contactTexture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
   const contact = new THREE.Mesh(
     new THREE.PlaneGeometry(3.6, 1.4),
     new THREE.MeshBasicMaterial({
@@ -978,12 +1081,12 @@ export function createBikeScene(): BikeController {
   scene.add(contact);
 
   const paint = makePaintTexture();
-  paint.texture.anisotropy = maxAnisotropy;
+  paint.texture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
   const logoTexture = makeLogoTexture();
-  logoTexture.anisotropy = maxAnisotropy;
+  logoTexture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
   const paintSurface = makePaintSurfaceMaps();
-  paintSurface.bump.anisotropy = maxAnisotropy;
-  paintSurface.roughness.anisotropy = maxAnisotropy;
+  paintSurface.bump.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  paintSurface.roughness.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
   const paintMaterial = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: paint.texture,
@@ -1011,7 +1114,7 @@ export function createBikeScene(): BikeController {
     side: THREE.DoubleSide,
   });
   const brushedRoughness = makeBrushedRoughnessTexture();
-  brushedRoughness.anisotropy = maxAnisotropy;
+  brushedRoughness.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
   const groupBrushed = brushedRoughness.clone();
   groupBrushed.repeat.set(8, 8);
   groupBrushed.needsUpdate = true;
@@ -1024,8 +1127,8 @@ export function createBikeScene(): BikeController {
   const carbonMaps = makeCarbonTextures();
   carbonMaps.map.repeat.set(4, 1);
   carbonMaps.roughnessMap.repeat.set(4, 1);
-  carbonMaps.map.anisotropy = maxAnisotropy;
-  carbonMaps.roughnessMap.anisotropy = maxAnisotropy;
+  carbonMaps.map.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  carbonMaps.roughnessMap.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
 
   const carbonMaterial = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
@@ -1151,7 +1254,11 @@ export function createBikeScene(): BikeController {
   let rideAero = 90;
   let roadGroup: THREE.Group | null = null;
   let rideWeather: 'sunny' | 'dusk' | 'rain' = 'sunny';
-  let roadTextures: { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } | null = null;
+  let roadTextures: {
+    map: THREE.CanvasTexture;
+    roughnessMap: THREE.CanvasTexture;
+    normalMap: THREE.CanvasTexture;
+  } | null = null;
 
   const RIDE_WEATHER_PRESETS: Record<
     'sunny' | 'dusk' | 'rain',
@@ -1269,6 +1376,12 @@ export function createBikeScene(): BikeController {
   function updateWeatherTween(delta: number): boolean {
     if (!weatherTween) return false;
     const tween = weatherTween;
+    if (reducedMotion) {
+      // D1: reduced motion jumps straight to the end state instead of sweeping.
+      setWeatherInstant(tween.to);
+      dirty = true;
+      return true;
+    }
     tween.elapsed += delta;
     const t = clamp(tween.elapsed / 0.8, 0, 1);
     const eased = t * t * (3 - 2 * t);
@@ -1304,6 +1417,11 @@ export function createBikeScene(): BikeController {
     bakedTube(frameGroup, seatTop, headTop, spec.top, spec.top * 0.9, paintMaterial, spec.aero);
     bakedTube(frameGroup, BB, seatTop, spec.seat, spec.seat * 0.82, paintMaterial, spec.aero);
     bakedTube(frameGroup, headBottom, headTop, spec.head, spec.head * 0.86, paintMaterial, false);
+    // Rounded lugs blend the tube junctions (no hard black seam at the welds).
+    roundedJoint(frameGroup, headBottom, Math.max(spec.head, spec.down) * 0.98, paintMaterial);
+    roundedJoint(frameGroup, headTop, Math.max(spec.head * 0.86, spec.top) * 0.98, paintMaterial);
+    roundedJoint(frameGroup, seatTop, Math.max(spec.seat * 0.82, spec.top) * 0.98, paintMaterial);
+    roundedJoint(frameGroup, seatCluster, spec.seat * 0.84, paintMaterial);
 
     for (const side of [-1, 1]) {
       const rearDrop = new THREE.Vector3(REAR_AXLE.x, REAR_AXLE.y, side * 0.055);
@@ -1344,11 +1462,10 @@ export function createBikeScene(): BikeController {
       12,
     );
     cap.castShadow = true;
-    const cageAxis = new THREE.Vector3(0, 0, 1);
     for (const offset of [-0.06, 0.06]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.004, 8, 24), accentMaterial);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.012, 48), accentMaterial);
       ring.position.copy(bottleCenter).addScaledVector(downDir, offset);
-      ring.quaternion.setFromUnitVectors(cageAxis, downDir);
+      ring.quaternion.setFromUnitVectors(UP, downDir);
       ring.castShadow = true;
       frameGroup.add(ring);
     }
@@ -1522,10 +1639,16 @@ export function createBikeScene(): BikeController {
     const chain = new THREE.Mesh(new THREE.TubeGeometry(chainCurve, 220, 0.007, 8, true), chainMaterial);
     chain.castShadow = true;
     drivetrainGroup.add(chain);
-    const linkGeometry = new THREE.BoxGeometry(0.02, 0.009, 0.012);
+    // Rounded link plates + instanced pin barrels (kept as two InstancedMeshes so
+    // 120 links still cost only 2 draw calls).
+    const linkGeometry = new RoundedBoxGeometry(0.018, 0.008, 0.011, 1, 0.002);
     const links = new THREE.InstancedMesh(linkGeometry, cassetteMaterial, 120);
+    const linkPinGeometry = new THREE.CylinderGeometry(0.0022, 0.0022, 0.012, 10);
+    const linkPins = new THREE.InstancedMesh(linkPinGeometry, spokeMaterial, 120);
     const matrix = new THREE.Matrix4();
+    const linkPinMatrix = new THREE.Matrix4();
     const quat = new THREE.Quaternion();
+    const linkPinQuat = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(0, 0, 1));
     const xAxis = new THREE.Vector3(1, 0, 0);
     for (let i = 0; i < 120; i += 1) {
       const t = i / 120;
@@ -1534,10 +1657,14 @@ export function createBikeScene(): BikeController {
       quat.setFromUnitVectors(xAxis, tangent);
       matrix.compose(point, quat, new THREE.Vector3(1, 1, 1));
       links.setMatrixAt(i, matrix);
+      linkPinMatrix.compose(point, linkPinQuat, new THREE.Vector3(1, 1, 1));
+      linkPins.setMatrixAt(i, linkPinMatrix);
     }
     links.instanceMatrix.needsUpdate = true;
+    linkPins.instanceMatrix.needsUpdate = true;
     links.castShadow = true;
     drivetrainGroup.add(links);
+    drivetrainGroup.add(linkPins);
   }
 
   function buildCockpit(frameId: string): void {
@@ -1590,11 +1717,13 @@ export function createBikeScene(): BikeController {
       rubberMaterial,
       16,
     );
-    // Bar-tape wrap on the tops.
-    const tapeAxis = new THREE.Vector3(0, 0, 1);
+    // Bar-tape wrap on the tops: smooth 32-segment cylindrical bands (no faceted
+    // 8-segment torus rings in close-up).
+    const tapeGeo = new THREE.CylinderGeometry(0.0195, 0.0195, 0.032, 32);
     for (let i = 0; i < 9; i += 1) {
       const z = -0.16 + i * 0.04;
-      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.0185, 0.0035, 8, 20), tapeMaterial);
+      const wrap = new THREE.Mesh(tapeGeo, tapeMaterial);
+      wrap.rotation.x = Math.PI / 2;
       wrap.position.set(stemEnd.x, stemEnd.y, z);
       cockpitGroup.add(wrap);
     }
@@ -1614,9 +1743,9 @@ export function createBikeScene(): BikeController {
       // Bar-tape wrap segments following the drop curve.
       for (let i = 1; i <= 10; i += 1) {
         const t = i / 11;
-        const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.0185, 0.0035, 8, 20), tapeMaterial);
+        const wrap = new THREE.Mesh(tapeGeo, tapeMaterial);
         wrap.position.copy(curve.getPointAt(t));
-        wrap.quaternion.setFromUnitVectors(tapeAxis, curve.getTangentAt(t).normalize());
+        wrap.quaternion.setFromUnitVectors(UP, curve.getTangentAt(t).normalize());
         cockpitGroup.add(wrap);
       }
       box(cockpitGroup, [0.06, 0.09, 0.035], [stemEnd.x + 0.1, stemEnd.y - 0.04, z], rubberMaterial, -0.25);
@@ -1789,6 +1918,9 @@ export function createBikeScene(): BikeController {
       controls.target.copy(cameraTween.toTarget);
       cameraTween = null;
     }
+    if (reducedMotion && weatherTween) {
+      setWeatherInstant(weatherTween.to);
+    }
     applyExplodeTargets();
     dirty = true;
   }
@@ -1875,12 +2007,15 @@ export function createBikeScene(): BikeController {
       return seed / 4294967296;
     };
     roadTextures = makeAsphaltTextures();
-    roadTextures.map.anisotropy = maxAnisotropy;
-    roadTextures.roughnessMap.anisotropy = maxAnisotropy;
+    roadTextures.map.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+    roadTextures.roughnessMap.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+    roadTextures.normalMap.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
     const asphalt = new THREE.Mesh(
       new THREE.PlaneGeometry(8, 300),
       new THREE.MeshStandardMaterial({
         map: roadTextures.map,
+        normalMap: roadTextures.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
         roughnessMap: roadTextures.roughnessMap,
         roughness: 1,
       }),
@@ -1897,7 +2032,10 @@ export function createBikeScene(): BikeController {
     grass.position.set(0, -0.01, -80);
     grass.receiveShadow = true;
     road.add(grass);
-    const dashGeo = new THREE.BoxGeometry(0.09, 0.004, 1.4);
+    // Road paint is a painted marking: flat instanced planes instead of thick slab
+    // boxes (75 dashes still one draw call, 2 triangles each).
+    const dashGeo = new THREE.PlaneGeometry(0.09, 1.4);
+    dashGeo.rotateX(-Math.PI / 2);
     const dashMat = new THREE.MeshStandardMaterial({ color: 0xe5c53a, roughness: 0.7 });
     // 75 dashes merged into one InstancedMesh: 75 draw calls -> 1 (audit T15).
     const dashes = new THREE.InstancedMesh(dashGeo, dashMat, 75);
@@ -1908,9 +2046,10 @@ export function createBikeScene(): BikeController {
     }
     dashes.instanceMatrix.needsUpdate = true;
     road.add(dashes);
-    const edgeGeo = new THREE.BoxGeometry(0.1, 0.004, 300);
+    const edgeGeo = new THREE.PlaneGeometry(0.1, 300);
+    edgeGeo.rotateX(-Math.PI / 2);
     const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f2, roughness: 0.8 });
-    const curbGeo = new THREE.BoxGeometry(0.18, 0.06, 300);
+    const curbGeo = new RoundedBoxGeometry(0.18, 0.06, 300, 2, 0.012);
     const curbMat = new THREE.MeshStandardMaterial({ color: 0x9a9a9c, roughness: 0.9 });
     for (const side of [-1, 1]) {
       const edge = new THREE.Mesh(edgeGeo, edgeMat);
@@ -2157,6 +2296,7 @@ export function createBikeScene(): BikeController {
     if (roadTextures) {
       roadTextures.map.dispose();
       roadTextures.roughnessMap.dispose();
+      roadTextures.normalMap.dispose();
     }
     backgroundTexture.dispose();
     floorTexture.dispose();
