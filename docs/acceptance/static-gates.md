@@ -1,6 +1,6 @@
 # 静态门禁结果（static-gates）
 
-> 生成时间：2027-01-01T02:43:49+08:00 ｜ 脚本：`tools/acceptance/static-gates.mjs`（只读扫描 `apps/uniapp/src`）
+> 生成时间：2027-01-01T02:54:40+08:00 ｜ 脚本：`tools/acceptance/static-gates.mjs`（只读扫描 `apps/uniapp/src`）
 > 依据：`docs/spec/视觉打磨规范.md` §五 A/B/C/D 共 37 条；状态 PASS / FAIL / UNKNOWN（需目检/实测，不算通过）。
 
 ## 汇总

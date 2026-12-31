@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-01T02:43:49+08:00",
+    "generatedAt": "2027-01-01T02:54:40+08:00",
     "script": "tools/acceptance/static-gates.mjs",
     "target": "apps/uniapp/src（最终交付形态）",
     "spec": "docs/spec/视觉打磨规范.md §五 A(9)/B(15)/C(10)/D(3) = 37 条",

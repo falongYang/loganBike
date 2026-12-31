@@ -39,4 +39,11 @@ page {
 view {
   box-sizing: border-box;
 }
+
+/* 交付总 D1 热修（动态验收 round1/2 U2）：uni-app H5 的 uni-scroll-view 默认 content-box，
+   .panel 的 width:100% + padding 会把面板撑到 390+24rpx=415px，移动端右侧被裁切。
+   全局统一 border-box，页面内 .panel 无需逐个改。 */
+uni-scroll-view {
+  box-sizing: border-box;
+}
 </style>

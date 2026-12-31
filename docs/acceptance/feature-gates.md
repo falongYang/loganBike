@@ -1,6 +1,6 @@
 # 功能门禁结果（feature-gates）· presence 静态初筛矩阵
 
-> 生成时间：2027-01-01T02:43:49+08:00 ｜ 脚本：`tools/acceptance/feature-gates.mjs`（只读扫描 `apps/uniapp/src`）
+> 生成时间：2027-01-01T02:54:40+08:00 ｜ 脚本：`tools/acceptance/feature-gates.mjs`（只读扫描 `apps/uniapp/src`）
 > 依据：功能细化清单 §2（现状 37 条）+ §3（F-NEW-001..012）；视角与人物管理规格 §5（AC ×23）；角色形象系统规格 P0（9 条）。
 > **口径：presence 只是静态初筛。present = 所需符号/路由/控件静态存在，≠ 行为通过。** 每一条仍需 e2e 动态断言（功能细化清单 §5 的 AC）与人工目检；本脚本不给"功能完成"判 PASS。
 

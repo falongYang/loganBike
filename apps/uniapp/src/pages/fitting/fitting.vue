@@ -169,12 +169,14 @@ const fitCategory = ref<FitCategory>('complete');
 const state = ref<BuildState>(appStore.getState());
 let bike: BikeController | null = null;
 let unsubscribe: (() => void) | null = null;
-let baseline: BuildState | null = null;
+// 交付总 D2 热修（动态验收 round1/2 F2）：baseline 原为普通 let，computed 依赖不触发重算，
+// 试装差值面板恒为空态（.delta-row=0）。改为 ref 后选中配件即刻出差值。
+const baseline = ref<BuildState | null>(null);
 
 const summary = computed(() => computeSummary(state.value));
 
 // F-FITTING-004 差值相对进入改装页（或最近一次确认安装）的快照
-const baseSummary = computed(() => (baseline ? computeSummary(baseline) : null));
+const baseSummary = computed(() => (baseline.value ? computeSummary(baseline.value) : null));
 const deltas = computed(() => {
   const base = baseSummary.value;
   if (!base) return null;
@@ -303,17 +305,17 @@ function scrollCarousel(direction: number): void {
 
 // ── F-FITTING-005 快照与恢复 ──
 function captureBaseline(): void {
-  baseline = appStore.getState();
+  baseline.value = appStore.getState();
 }
 
 function confirmFitting(): void {
-  baseline = appStore.getState();
+  baseline.value = appStore.getState();
   uni.showToast({ title: '安装已确认，当前配置已保留', icon: 'none' });
 }
 
 function cancelFitting(): void {
-  if (!baseline) captureBaseline();
-  const snap = baseline!;
+  if (!baseline.value) captureBaseline();
+  const snap = baseline.value!;
   // 逐项 setter 恢复（无效 id 自动回退默认件）
   appStore.setFrame(snap.frameId);
   appStore.setWheel('front', snap.frontWheelId);
