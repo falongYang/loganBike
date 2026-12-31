@@ -1,0 +1,24 @@
+{
+  "name": "loganbike-uniapp",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:h5": "uni",
+    "build:h5": "uni build",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node scripts/smoke.cjs"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-alpha-5040220261229001",
+    "@dcloudio/uni-components": "3.0.0-alpha-5040220261229001",
+    "@dcloudio/uni-h5": "3.0.0-alpha-5040220261229001",
+    "three": "^0.183.0",
+    "vue": "^3.4.21"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "^3.4.8",
+    "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5040220261229001",
+    "typescript": "~5.9.3",
+    "vite": "5.2.8"
+  }
+}

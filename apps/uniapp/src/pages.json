@@ -1,0 +1,46 @@
+{
+  "pages": [
+    {
+      "path": "pages/workshop/workshop",
+      "style": { "navigationBarTitleText": "装车工坊" }
+    },
+    {
+      "path": "pages/paint/paint",
+      "style": { "navigationBarTitleText": "涂装工坊" }
+    },
+    {
+      "path": "pages/fitting/fitting",
+      "style": { "navigationBarTitleText": "赛道内改装" }
+    },
+    {
+      "path": "pages/hud/hud",
+      "style": { "navigationBarTitleText": "骑行 HUD" }
+    },
+    {
+      "path": "pages/role/role",
+      "style": { "navigationBarTitleText": "角色" }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "LOGAN BIKE 装车工坊",
+    "navigationBarBackgroundColor": "#0a0a0d",
+    "backgroundColor": "#0a0a0d",
+    "h5": {
+      "maxWidth": 960
+    }
+  },
+  "tabBar": {
+    "color": "#8a8f98",
+    "selectedColor": "#e9e7e2",
+    "backgroundColor": "#0a0a0d",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/workshop/workshop", "text": "装车工坊" },
+      { "pagePath": "pages/paint/paint", "text": "涂装工坊" },
+      { "pagePath": "pages/fitting/fitting", "text": "赛道内改装" },
+      { "pagePath": "pages/hud/hud", "text": "骑行 HUD" },
+      { "pagePath": "pages/role/role", "text": "角色" }
+    ]
+  }
+}

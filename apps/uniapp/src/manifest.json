@@ -1,0 +1,17 @@
+{
+  "name": "LOGAN BIKE",
+  "appid": "",
+  "description": "LOGAN BIKE 公路车 3D 装车工坊 · uni-app H5 版",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "vueVersion": "3",
+  "locale": "zh-Hans",
+  "h5": {
+    "title": "LOGAN BIKE 装车工坊",
+    "router": {
+      "mode": "hash",
+      "base": "/"
+    }
+  }
+}
