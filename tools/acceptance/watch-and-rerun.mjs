@@ -30,13 +30,10 @@ function sessionState() {
 
 const t0 = Date.now();
 let reason = '';
-while (Date.now() - t0 < 900_000) {
+while (Date.now() - t0 < 1_200_000) {
   await sleep(15_000);
   const h = head();
   if (h !== HEAD0) { reason = 'new commit: ' + h; break; }
-  const s = sessionState();
-  const idle = s.lastEnd >= s.lastStart && s.lastEnd > 0 && Date.now() - s.lastEvt > 30_000;
-  if (idle) { reason = `session idle (turn ${s.turn} ended)`; break; }
 }
 log('watch stop reason:', reason || 'timeout');
 
