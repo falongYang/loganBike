@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // @ts-ignore -- procedural studio environment, no network assets.
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// @ts-ignore -- rounded primitives replace bare boxes on small parts.
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type {
   BikeController,
   BuildState,
@@ -276,8 +278,11 @@ function bakedTube(
 ): THREE.Mesh {
   const dir = new THREE.Vector3().subVectors(b, a);
   const length = dir.length();
-  const geometry = new THREE.CylinderGeometry(radiusB, radiusA, length, 28, 1, false);
-  if (aero) geometry.scale(1, 1, 1.35);
+  // Aero tubes get a real Kamm-tail section (round leading edge + truncated tail)
+  // instead of a squashed ellipse; plain tubes keep a cylinder at 48 radial segments.
+  const geometry = aero
+    ? aeroTubeGeometry(length, radiusA, radiusB)
+    : new THREE.CylinderGeometry(radiusB, radiusA, length, 48, 1, false);
   const quat = new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize());
   const matrix = new THREE.Matrix4().compose(
     new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5),
@@ -293,6 +298,37 @@ function bakedTube(
   return mesh;
 }
 
+function aeroTubeGeometry(length: number, radiusA: number, radiusB: number): THREE.ExtrudeGeometry {
+  // Kamm-tail cross section: lateral width kept from the previous 1.35 z-scale so
+  // tube bulk is unchanged, tail truncated instead of elliptical.
+  const rMax = Math.max(radiusA, radiusB);
+  const width = rMax * 1.35;
+  const tailX = -rMax * 1.15;
+  const tailHalf = width * 0.4;
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, width, -Math.PI / 2, Math.PI / 2, false);
+  shape.lineTo(tailX, tailHalf);
+  shape.lineTo(tailX, -tailHalf);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: length,
+    bevelEnabled: false,
+    curveSegments: 24,
+    steps: 1,
+  });
+  geometry.translate(0, 0, -length / 2);
+  geometry.rotateX(-Math.PI / 2);
+  // Vertex-level taper along the extrusion axis (local Y): b-end gets radiusB.
+  const pos = geometry.getAttribute('position');
+  for (let i = 0; i < pos.count; i += 1) {
+    const t = (pos.getY(i) + length / 2) / length;
+    const factor = (radiusA + (radiusB - radiusA) * t) / rMax;
+    pos.setX(i, pos.getX(i) * factor);
+    pos.setZ(i, pos.getZ(i) * factor);
+  }
+  pos.needsUpdate = true;
+  return geometry;
+}
 function bakedCurve(
   parent: THREE.Group,
   points: THREE.Vector3[],
@@ -315,7 +351,7 @@ function tubeBetween(
   b: THREE.Vector3,
   radius: number,
   material: THREE.Material,
-  segments = 10,
+  segments = 16,
 ): THREE.Mesh {
   const dir = new THREE.Vector3().subVectors(b, a);
   const geometry = new THREE.CylinderGeometry(radius, radius, dir.length(), segments, 1);
@@ -353,7 +389,9 @@ function box(
   material: THREE.Material,
   rotationZ = 0,
 ): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+  // Rounded corners on every small part; radius clamped to the thinnest dimension.
+  const radius = Math.min(0.006, Math.min(...size) * 0.4);
+  const mesh = new THREE.Mesh(new RoundedBoxGeometry(size[0], size[1], size[2], 2, radius), material);
   mesh.position.set(...position);
   mesh.rotation.z = rotationZ;
   mesh.castShadow = true;
@@ -368,11 +406,16 @@ function gearGeometry(
   thickness: number,
 ): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
-  const steps = Math.max(24, teeth * 4);
+  // Graduated tooth profile: 8 samples per tooth, sine-style flank envelope with a
+  // rounded tip plateau instead of a 4-phase polyline sawtooth.
+  const root = outer * 0.94;
+  const steps = Math.max(48, teeth * 8);
   for (let i = 0; i <= steps; i += 1) {
     const angle = (i / steps) * Math.PI * 2;
-    const phase = i % 4;
-    const r = phase === 1 || phase === 2 ? outer : outer * 0.94;
+    const s = (i % 8) / 8;
+    const flankUp = smoothstep(0.05, 0.38, s);
+    const flankDown = 1 - smoothstep(0.62, 0.95, s);
+    const r = root + (outer - root) * (flankUp * flankDown);
     const x = Math.cos(angle) * r;
     const y = Math.sin(angle) * r;
     if (i === 0) shape.moveTo(x, y);
@@ -384,8 +427,11 @@ function gearGeometry(
   shape.holes.push(hole);
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth: thickness,
-    bevelEnabled: false,
-    curveSegments: 6,
+    bevelEnabled: true,
+    bevelThickness: 0.0008,
+    bevelSize: 0.0006,
+    bevelSegments: 2,
+    curveSegments: 12,
   });
   geometry.translate(0, 0, -thickness / 2);
   return geometry;
@@ -445,8 +491,8 @@ function rimGeometry(spec: WheelSpec): THREE.ExtrudeGeometry {
     bevelEnabled: true,
     bevelThickness: 0.003,
     bevelSize: 0.0025,
-    bevelSegments: 2,
-    curveSegments: 8,
+    bevelSegments: 3,
+    curveSegments: 16,
   });
   geometry.translate(0, 0, -spec.width / 2);
   return geometry;
@@ -471,15 +517,56 @@ function makePaintTexture(): {
 } {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
-  canvas.height = 256;
+  // 512 vertical samples over the 1.35 world span: kills gradient banding (audit T16).
+  canvas.height = 512;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('2D canvas is required for procedural paint.');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return { texture, canvas, context };
+}
+
+function cracklePolylines(width: number, height: number): Array<Array<[number, number]>> {
+  // Deterministic stroke generator shared by the color pass and the bump pass so
+  // both maps stay aligned.
+  const strokes: Array<Array<[number, number]>> = [];
+  let seed = 1234567;
+  const random = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 110; i += 1) {
+    let x = random() * width;
+    let y = random() * height;
+    const line: Array<[number, number]> = [[x, y]];
+    const steps = 3 + Math.floor(random() * 4);
+    for (let s = 0; s < steps; s += 1) {
+      x += (random() - 0.5) * 46;
+      y += (random() - 0.5) * 30;
+      line.push([x, y]);
+    }
+    strokes.push(line);
+  }
+  return strokes;
+}
+
+function strokePolylines(
+  context: CanvasRenderingContext2D,
+  strokes: Array<Array<[number, number]>>,
+  styleFor: (index: number) => string,
+): void {
+  strokes.forEach((line, index) => {
+    context.beginPath();
+    line.forEach(([x, y], j) => {
+      if (j === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    });
+    context.strokeStyle = styleFor(index);
+    context.stroke();
+  });
 }
 
 function drawPaint(
@@ -534,44 +621,108 @@ function drawPaint(
   }
   context.putImageData(image, 0, 0);
   if (paint.material === 'crackle') {
-    let seed = 1234567;
+    context.lineWidth = 1;
+    strokePolylines(context, cracklePolylines(width, height), (i) =>
+      i % 2 === 0 ? 'rgba(255,255,255,0.26)' : 'rgba(0,0,0,0.22)');
+  }
+}
+
+function makeGrayCanvasTexture(width: number, height: number): {
+  texture: THREE.CanvasTexture;
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+} {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('2D canvas is required for procedural surface maps.');
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.anisotropy = 8;
+  return { texture, canvas, context };
+}
+
+// Independent paint bump/roughness sources: the color map must never double as a
+// bumpMap (audit T3 — fake relief along paint-split boundaries).
+function makePaintSurfaceMaps(): {
+  bump: THREE.CanvasTexture;
+  bumpCanvas: HTMLCanvasElement;
+  bumpContext: CanvasRenderingContext2D;
+  roughness: THREE.CanvasTexture;
+} {
+  const bump = makeGrayCanvasTexture(1024, 512);
+  const roughness = makeGrayCanvasTexture(512, 512);
+  const rContext = roughness.context;
+  // Orange-peel micro noise on the roughness map (data texture, no color cast).
+  rContext.fillStyle = '#e8e8e8';
+  rContext.fillRect(0, 0, 512, 512);
+  let rSeed = 424242;
+  const rRandom = (): number => {
+    rSeed = (Math.imul(rSeed, 1664525) + 1013904223) >>> 0;
+    return rSeed / 4294967296;
+  };
+  for (let i = 0; i < 9000; i += 1) {
+    const x = rRandom() * 512;
+    const y = rRandom() * 512;
+    const d = 1 + rRandom() * 2;
+    rContext.fillStyle = rRandom() > 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(30,30,30,0.10)';
+    rContext.fillRect(x, y, d, d);
+  }
+  return {
+    bump: bump.texture,
+    bumpCanvas: bump.canvas,
+    bumpContext: bump.context,
+    roughness: roughness.texture,
+  };
+}
+
+function drawPaintBump(
+  context: CanvasRenderingContext2D,
+  canvas: HTMLCanvasElement,
+  material: PaintConfig['material'],
+): void {
+  context.fillStyle = '#808080';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  if (material === 'crackle') {
+    context.lineWidth = 2;
+    strokePolylines(context, cracklePolylines(canvas.width, canvas.height), () => 'rgba(255,255,255,0.85)');
+  } else {
+    // Faint orange-peel speckle so flanks still catch light without fake relief
+    // at paint-split boundaries.
+    let seed = 97531;
     const random = (): number => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
-    context.lineWidth = 1;
-    for (let i = 0; i < 110; i += 1) {
-      let x = random() * width;
-      let y = random() * height;
-      context.beginPath();
-      context.moveTo(x, y);
-      const steps = 3 + Math.floor(random() * 4);
-      for (let s = 0; s < steps; s += 1) {
-        x += (random() - 0.5) * 46;
-        y += (random() - 0.5) * 30;
-        context.lineTo(x, y);
-      }
-      context.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.26)' : 'rgba(0,0,0,0.22)';
-      context.stroke();
+    for (let i = 0; i < 6000; i += 1) {
+      const x = random() * canvas.width;
+      const y = random() * canvas.height;
+      context.fillStyle = random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+      context.fillRect(x, y, 1, 1);
     }
   }
 }
 
 function makeLogoTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 96;
+  // 2x supersampled: 1024x192 backing store, drawing coords in the 512x96 space.
+  canvas.width = 1024;
+  canvas.height = 192;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('2D canvas is required for procedural decals.');
   context.clearRect(0, 0, canvas.width, canvas.height);
+  context.scale(2, 2);
   context.fillStyle = '#ffffff';
   context.font = '700 64px system-ui, sans-serif';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText('LOGAN', canvas.width / 2, canvas.height / 2);
+  context.fillText('LOGAN', 256, 48);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 
@@ -588,16 +739,18 @@ function makeRadialTexture(inner: string, outer: string): THREE.CanvasTexture {
   context.fillRect(0, 0, canvas.width, canvas.height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
   return texture;
 }
 
 function makeContactTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
+  // 512x256 source for the 3.6x1.4 ground plane: sharp contact-shadow edges (audit T2).
+  canvas.width = 512;
+  canvas.height = 256;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('2D canvas is required for contact shadow.');
-  const gradient = context.createRadialGradient(128, 64, 8, 128, 64, 120);
+  const gradient = context.createRadialGradient(256, 128, 10, 256, 128, 244);
   gradient.addColorStop(0, 'rgba(0,0,0,0.7)');
   gradient.addColorStop(0.6, 'rgba(0,0,0,0.28)');
   gradient.addColorStop(1, 'rgba(0,0,0,0)');
@@ -605,7 +758,114 @@ function makeContactTexture(): THREE.CanvasTexture {
   context.fillRect(0, 0, canvas.width, canvas.height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
   return texture;
+}
+
+function makeBrushedRoughnessTexture(): THREE.CanvasTexture {
+  // 1px circumferential streaks as a roughness map: directional brushed metal
+  // without any external asset (spec 3.2 route B, group 2).
+  const { texture, context } = makeGrayCanvasTexture(512, 512);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  context.fillStyle = '#e2e2e2';
+  context.fillRect(0, 0, 512, 512);
+  let seed = 24680;
+  const random = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let y = 0; y < 512; y += 1) {
+    const alpha = 0.02 + random() * 0.07;
+    context.fillStyle = random() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(25,25,25,${alpha})`;
+    context.fillRect(0, y, 512, 1);
+  }
+  return texture;
+}
+
+function makeCarbonTextures(): { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  // 2x2 twill weave cells with diagonal gradients + fiber strands (spec 3.2 route B, group 3).
+  const size = 512;
+  const unit = 32;
+  const colorMap = makeGrayCanvasTexture(size, size);
+  colorMap.texture.colorSpace = THREE.SRGBColorSpace;
+  const roughMap = makeGrayCanvasTexture(size, size);
+  for (const entry of [colorMap, roughMap]) {
+    entry.texture.wrapS = THREE.RepeatWrapping;
+    entry.texture.wrapT = THREE.RepeatWrapping;
+  }
+  const cContext = colorMap.context;
+  const rContext = roughMap.context;
+  for (let gy = 0; gy < size / unit; gy += 1) {
+    for (let gx = 0; gx < size / unit; gx += 1) {
+      const over = (gx + gy) % 2 === 0;
+      const x = gx * unit;
+      const y = gy * unit;
+      const grad = cContext.createLinearGradient(x, y, x + unit, y + unit);
+      grad.addColorStop(0, over ? '#2b2b33' : '#101014');
+      grad.addColorStop(0.5, over ? '#1d1d24' : '#1c1c22');
+      grad.addColorStop(1, over ? '#101014' : '#2b2b33');
+      cContext.fillStyle = grad;
+      cContext.fillRect(x, y, unit, unit);
+      cContext.globalAlpha = 0.18;
+      cContext.strokeStyle = over ? '#3a3a44' : '#26262e';
+      cContext.lineWidth = 1;
+      for (let f = 2; f < unit; f += 3) {
+        cContext.beginPath();
+        if (over) {
+          cContext.moveTo(x, y + f);
+          cContext.lineTo(x + unit, y + f);
+        } else {
+          cContext.moveTo(x + f, y);
+          cContext.lineTo(x + f, y + unit);
+        }
+        cContext.stroke();
+      }
+      cContext.globalAlpha = 1;
+      rContext.fillStyle = over ? '#ebebeb' : '#969696';
+      rContext.fillRect(x, y, unit, unit);
+    }
+  }
+  return { map: colorMap.texture, roughnessMap: roughMap.texture };
+}
+
+function makeAsphaltTextures(): { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  // Grain speckle + wheel-track polish bands (spec 3.2 route B, group 4).
+  const size = 512;
+  const colorMap = makeGrayCanvasTexture(size, size);
+  colorMap.texture.colorSpace = THREE.SRGBColorSpace;
+  const roughMap = makeGrayCanvasTexture(size, size);
+  for (const entry of [colorMap, roughMap]) {
+    entry.texture.wrapS = THREE.RepeatWrapping;
+    entry.texture.wrapT = THREE.RepeatWrapping;
+  }
+  let seed = 13579;
+  const random = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const cContext = colorMap.context;
+  cContext.fillStyle = '#3f4246';
+  cContext.fillRect(0, 0, size, size);
+  const rContext = roughMap.context;
+  // Polished center band (rough ~0.75) vs worn edges (rough ~0.95).
+  rContext.fillStyle = '#e6e6e6';
+  rContext.fillRect(0, 0, size, size);
+  rContext.fillStyle = '#c0c0c0';
+  rContext.fillRect(size * 0.3, 0, size * 0.4, size);
+  for (let i = 0; i < 14000; i += 1) {
+    const x = random() * size;
+    const y = random() * size;
+    const d = 1 + random() * 2;
+    const shade = random();
+    cContext.fillStyle = shade > 0.5 ? 'rgba(210,214,220,0.12)' : 'rgba(15,16,18,0.14)';
+    cContext.fillRect(x, y, d, d);
+    rContext.fillStyle = shade > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(20,20,20,0.10)';
+    rContext.fillRect(x, y, d, d);
+  }
+  colorMap.texture.repeat.set(4, 60);
+  roughMap.texture.repeat.set(4, 60);
+  return { map: colorMap.texture, roughnessMap: roughMap.texture };
 }
 
 export function createBikeScene(): BikeController {
@@ -622,6 +882,7 @@ export function createBikeScene(): BikeController {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(1, 1, false);
+  const maxAnisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
 
   const canvas = renderer.domElement;
   canvas.dataset.testid = 'bike-canvas';
@@ -633,6 +894,7 @@ export function createBikeScene(): BikeController {
   const scene = new THREE.Scene();
   const backgroundTexture = makeRadialTexture('#171221', '#060608');
   scene.background = backgroundTexture;
+  backgroundTexture.anisotropy = maxAnisotropy;
   const studioFog = new THREE.Fog(0x060608, 10, 34);
   scene.fog = studioFog;
 
@@ -685,6 +947,7 @@ export function createBikeScene(): BikeController {
   scene.add(rim);
 
   const floorTexture = makeRadialTexture('#1a1a22', '#060608');
+  floorTexture.anisotropy = maxAnisotropy;
   const floorMaterial = new THREE.MeshBasicMaterial({ map: floorTexture });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
@@ -699,6 +962,7 @@ export function createBikeScene(): BikeController {
   scene.add(shadowCatcher);
 
   const contactTexture = makeContactTexture();
+  contactTexture.anisotropy = maxAnisotropy;
   const contact = new THREE.Mesh(
     new THREE.PlaneGeometry(3.6, 1.4),
     new THREE.MeshBasicMaterial({
@@ -713,12 +977,18 @@ export function createBikeScene(): BikeController {
   scene.add(contact);
 
   const paint = makePaintTexture();
+  paint.texture.anisotropy = maxAnisotropy;
   const logoTexture = makeLogoTexture();
+  logoTexture.anisotropy = maxAnisotropy;
+  const paintSurface = makePaintSurfaceMaps();
+  paintSurface.bump.anisotropy = maxAnisotropy;
+  paintSurface.roughness.anisotropy = maxAnisotropy;
   const paintMaterial = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: paint.texture,
-    bumpMap: paint.texture,
+    bumpMap: paintSurface.bump,
     bumpScale: 0.0015,
+    roughnessMap: paintSurface.roughness,
     roughness: 0.16,
     metalness: 0.05,
     clearcoat: 1,
@@ -739,9 +1009,28 @@ export function createBikeScene(): BikeController {
     depthWrite: false,
     side: THREE.DoubleSide,
   });
+  const brushedRoughness = makeBrushedRoughnessTexture();
+  brushedRoughness.anisotropy = maxAnisotropy;
+  const groupBrushed = brushedRoughness.clone();
+  groupBrushed.repeat.set(8, 8);
+  groupBrushed.needsUpdate = true;
+  const cassetteBrushed = brushedRoughness.clone();
+  cassetteBrushed.repeat.set(6, 6);
+  cassetteBrushed.needsUpdate = true;
+  const spokeBrushed = brushedRoughness.clone();
+  spokeBrushed.repeat.set(2, 2);
+  spokeBrushed.needsUpdate = true;
+  const carbonMaps = makeCarbonTextures();
+  carbonMaps.map.repeat.set(4, 1);
+  carbonMaps.roughnessMap.repeat.set(4, 1);
+  carbonMaps.map.anisotropy = maxAnisotropy;
+  carbonMaps.roughnessMap.anisotropy = maxAnisotropy;
+
   const carbonMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x1c1c21,
-    roughness: 0.38,
+    color: 0xffffff,
+    map: carbonMaps.map,
+    roughnessMap: carbonMaps.roughnessMap,
+    roughness: 0.42,
     metalness: 0.25,
     clearcoat: 0.7,
     clearcoatRoughness: 0.2,
@@ -762,6 +1051,7 @@ export function createBikeScene(): BikeController {
     color: 0xb9bcc0,
     roughness: 0.35,
     metalness: 0.85,
+    roughnessMap: spokeBrushed,
   });
   const rotorMaterial = new THREE.MeshStandardMaterial({
     color: 0xc9ccd0,
@@ -788,11 +1078,13 @@ export function createBikeScene(): BikeController {
     color: 0xb9bcc0,
     roughness: 0.3,
     metalness: 0.9,
+    roughnessMap: cassetteBrushed,
   });
   const groupMetalMaterial = new THREE.MeshStandardMaterial({
     color: 0x2b2b30,
     roughness: 0.32,
     metalness: 0.72,
+    roughnessMap: groupBrushed,
   });
   const bottleMaterial = new THREE.MeshPhysicalMaterial({
     color: 0x2a2a30,
@@ -858,6 +1150,7 @@ export function createBikeScene(): BikeController {
   let rideAero = 90;
   let roadGroup: THREE.Group | null = null;
   let rideWeather: 'sunny' | 'dusk' | 'rain' = 'sunny';
+  let roadTextures: { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } | null = null;
 
   const RIDE_WEATHER_PRESETS: Record<
     'sunny' | 'dusk' | 'rain',
@@ -878,16 +1171,118 @@ export function createBikeScene(): BikeController {
     rain: { bg: 0x5d6b74, fogNear: 7, fogFar: 26, hemi: 0.5, keyColor: 0xbcc8d6, key: 1.15, fill: 0.4, rim: 0.15, wind: 3.8 },
   };
 
+  interface WeatherTweenState {
+    fromBg: THREE.Color;
+    fromFogColor: THREE.Color;
+    fromFogNear: number;
+    fromFogFar: number;
+    fromHemi: number;
+    fromKeyColor: THREE.Color;
+    fromKey: number;
+    fromFill: number;
+    fromRim: number;
+    toBg: THREE.Color;
+    toKeyColor: THREE.Color;
+    to: {
+      bg: number;
+      fogNear: number;
+      fogFar: number;
+      hemi: number;
+      keyColor: number;
+      key: number;
+      fill: number;
+      rim: number;
+      wind: number;
+    };
+    elapsed: number;
+  }
+  const rideBackground = new THREE.Color();
+  const rideFog = new THREE.Fog(0x060608, 10, 42);
+  let weatherTween: WeatherTweenState | null = null;
+
   function applyRideWeather(): void {
-    const preset = RIDE_WEATHER_PRESETS[rideWeather];
-    scene.background = new THREE.Color(preset.bg);
-    scene.fog = new THREE.Fog(preset.bg, preset.fogNear, preset.fogFar);
+    // Weather changes tween over 0.8s smoothstep (hard cut under reduced motion).
+    const preset: {
+      bg: number;
+      fogNear: number;
+      fogFar: number;
+      hemi: number;
+      keyColor: number;
+      key: number;
+      fill: number;
+      rim: number;
+      wind: number;
+    } = RIDE_WEATHER_PRESETS[rideWeather];
+    if (reducedMotion) {
+      setWeatherInstant(preset);
+      dirty = true;
+      return;
+    }
+    const bg = scene.background;
+    const fog = scene.fog;
+    weatherTween = {
+      fromBg: bg instanceof THREE.Color ? bg.clone() : rideBackground.clone(),
+      fromFogColor: fog instanceof THREE.Fog ? fog.color.clone() : rideFog.color.clone(),
+      fromFogNear: fog instanceof THREE.Fog ? fog.near : rideFog.near,
+      fromFogFar: fog instanceof THREE.Fog ? fog.far : rideFog.far,
+      fromHemi: hemi.intensity,
+      fromKeyColor: key.color.clone(),
+      fromKey: key.intensity,
+      fromFill: fill.intensity,
+      fromRim: rim.intensity,
+      toBg: new THREE.Color(preset.bg),
+      toKeyColor: new THREE.Color(preset.keyColor),
+      to: preset,
+      elapsed: 0,
+    };
+    scene.background = rideBackground;
+    scene.fog = rideFog;
+    dirty = true;
+  }
+
+  function setWeatherInstant(preset: {
+    bg: number;
+    fogNear: number;
+    fogFar: number;
+    hemi: number;
+    keyColor: number;
+    key: number;
+    fill: number;
+    rim: number;
+    wind: number;
+  }): void {
+    weatherTween = null;
+    rideBackground.setHex(preset.bg);
+    scene.background = rideBackground;
+    rideFog.color.setHex(preset.bg);
+    rideFog.near = preset.fogNear;
+    rideFog.far = preset.fogFar;
+    scene.fog = rideFog;
     hemi.intensity = preset.hemi;
     key.color.setHex(preset.keyColor);
     key.intensity = preset.key;
     fill.intensity = preset.fill;
     rim.intensity = preset.rim;
+  }
+
+  function updateWeatherTween(delta: number): boolean {
+    if (!weatherTween) return false;
+    const tween = weatherTween;
+    tween.elapsed += delta;
+    const t = clamp(tween.elapsed / 0.8, 0, 1);
+    const eased = t * t * (3 - 2 * t);
+    rideBackground.lerpColors(tween.fromBg, tween.toBg, eased);
+    rideFog.color.lerpColors(tween.fromFogColor, tween.toBg, eased);
+    rideFog.near = tween.fromFogNear + (tween.to.fogNear - tween.fromFogNear) * eased;
+    rideFog.far = tween.fromFogFar + (tween.to.fogFar - tween.fromFogFar) * eased;
+    hemi.intensity = tween.fromHemi + (tween.to.hemi - tween.fromHemi) * eased;
+    key.color.lerpColors(tween.fromKeyColor, tween.toKeyColor, eased);
+    key.intensity = tween.fromKey + (tween.to.key - tween.fromKey) * eased;
+    fill.intensity = tween.fromFill + (tween.to.fill - tween.fromFill) * eased;
+    rim.intensity = tween.fromRim + (tween.to.rim - tween.fromRim) * eased;
+    if (t >= 1) weatherTween = null;
     dirty = true;
+    return true;
   }
   let chainringMeshes: THREE.Mesh[] = [];
   let lastTelemetry: RideTelemetry = emptyTelemetry();
@@ -978,7 +1373,7 @@ export function createBikeScene(): BikeController {
   function buildWheel(group: THREE.Group, id: string): void {
     disposeGroup(group);
     const spec = wheelSpec(id);
-    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.668, 0.026, 18, 96), tireMaterial);
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.668, 0.026, 32, 96), tireMaterial);
     tire.castShadow = true;
     tire.receiveShadow = true;
     group.add(tire);
@@ -1001,7 +1396,7 @@ export function createBikeScene(): BikeController {
       const hubAngle = theta + side * 0.16;
       const start = new THREE.Vector3(Math.cos(hubAngle) * 0.055, Math.sin(hubAngle) * 0.055, side * 0.045);
       const end = new THREE.Vector3(Math.cos(theta) * inner, Math.sin(theta) * inner, side * 0.008);
-      tubeBetween(group, start, end, spec.bladed ? 0.0024 : 0.002, spokeMaterial, 6);
+      tubeBetween(group, start, end, spec.bladed ? 0.0024 : 0.002, spokeMaterial, 8);
     }
 
     const rotor = new THREE.Mesh(rotorGeometry(), rotorMaterial);
@@ -1012,7 +1407,7 @@ export function createBikeScene(): BikeController {
       const angle = (i / 6) * Math.PI * 2;
       const start = new THREE.Vector3(Math.cos(angle) * 0.035, Math.sin(angle) * 0.035, -0.075);
       const end = new THREE.Vector3(Math.cos(angle) * 0.105, Math.sin(angle) * 0.105, -0.075);
-      tubeBetween(group, start, end, 0.006, rotorMaterial, 6);
+      tubeBetween(group, start, end, 0.006, rotorMaterial, 8);
     }
     zCylinder(group, 0.02, 0.02, 0, -0.62, 0, rubberMaterial, 10);
   }
@@ -1050,7 +1445,8 @@ export function createBikeScene(): BikeController {
     }
     zCylinder(drivetrainGroup, 0.035, 0.05, BB.x, BB.y, chainZ - 0.01, groupMetalMaterial, 24);
 
-    // Two crank arms + two pedals.
+    // Two crank arms + two pedals (with instanced anti-slip pins).
+    const pedalPinGeometry = new THREE.CylinderGeometry(0.0016, 0.0016, 0.005, 6);
     for (const side of [1, -1]) {
       const angle = side === 1 ? -0.6 : Math.PI - 0.6;
       const armStart = new THREE.Vector3(BB.x, BB.y, side === 1 ? chainZ + 0.02 : -0.06);
@@ -1064,6 +1460,19 @@ export function createBikeScene(): BikeController {
       zCylinder(drivetrainGroup, 0.012, 0.06, end.x, end.y, side * 0.15, spokeMaterial, 12);
       box(drivetrainGroup, [0.09, 0.02, 0.05], [end.x, end.y, side * 0.18], rubberMaterial);
       box(drivetrainGroup, [0.09, 0.006, 0.05], [end.x, end.y + 0.012, side * 0.18], spokeMaterial);
+      const pins = new THREE.InstancedMesh(pedalPinGeometry, spokeMaterial, 10);
+      let pinIndex = 0;
+      const pinMatrix = new THREE.Matrix4();
+      for (let gx = -2; gx <= 2; gx += 1) {
+        for (const gz of [-0.015, 0.015]) {
+          pinMatrix.makeTranslation(end.x + gx * 0.02, end.y + 0.0175, side * 0.18 + gz);
+          pins.setMatrixAt(pinIndex, pinMatrix);
+          pinIndex += 1;
+        }
+      }
+      pins.instanceMatrix.needsUpdate = true;
+      pins.castShadow = true;
+      drivetrainGroup.add(pins);
     }
 
     // Cassette: stacked solid discs at the rear hub, largest aligned with the chain line.
@@ -1224,6 +1633,10 @@ export function createBikeScene(): BikeController {
   function applyPaint(paintConfig: PaintConfig): void {
     drawPaint(paint.context, paint.canvas, paintConfig);
     paint.texture.needsUpdate = true;
+    if (paintConfig.material !== lastPaintMaterial) {
+      drawPaintBump(paintSurface.bumpContext, paintSurface.bumpCanvas, paintConfig.material);
+      paintSurface.bump.needsUpdate = true;
+    }
     accentMaterial.color.set(normalizeHex(paintConfig.accent, '#e0342b'));
     logoMaterial.color.set(normalizeHex(paintConfig.logo, '#ffffff'));
     const finish = paintConfig.finish;
@@ -1357,8 +1770,9 @@ export function createBikeScene(): BikeController {
     lastTime = now;
     if (document.hidden) return;
     const animating = updateAnimations(delta);
+    const weatherActive = updateWeatherTween(delta);
     const controlsChanged = controls.update();
-    if (dirty || animating || controlsChanged || controls.autoRotate) renderFrame();
+    if (dirty || animating || weatherActive || controlsChanged || controls.autoRotate) renderFrame();
   }
 
   function onVisibility(): void {
@@ -1459,9 +1873,16 @@ export function createBikeScene(): BikeController {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
+    roadTextures = makeAsphaltTextures();
+    roadTextures.map.anisotropy = maxAnisotropy;
+    roadTextures.roughnessMap.anisotropy = maxAnisotropy;
     const asphalt = new THREE.Mesh(
       new THREE.PlaneGeometry(8, 300),
-      new THREE.MeshStandardMaterial({ color: 0x4a4d50, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({
+        map: roadTextures.map,
+        roughnessMap: roadTextures.roughnessMap,
+        roughness: 1,
+      }),
     );
     asphalt.rotation.x = -Math.PI / 2;
     asphalt.position.set(0, -0.002, -80);
@@ -1473,14 +1894,19 @@ export function createBikeScene(): BikeController {
     );
     grass.rotation.x = -Math.PI / 2;
     grass.position.set(0, -0.01, -80);
+    grass.receiveShadow = true;
     road.add(grass);
     const dashGeo = new THREE.BoxGeometry(0.09, 0.004, 1.4);
     const dashMat = new THREE.MeshStandardMaterial({ color: 0xe5c53a, roughness: 0.7 });
+    // 75 dashes merged into one InstancedMesh: 75 draw calls -> 1 (audit T15).
+    const dashes = new THREE.InstancedMesh(dashGeo, dashMat, 75);
+    const dashMatrix = new THREE.Matrix4();
     for (let i = 0; i < 75; i += 1) {
-      const dash = new THREE.Mesh(dashGeo, dashMat);
-      dash.position.set(0, 0.003, -i * 4);
-      road.add(dash);
+      dashMatrix.makeTranslation(0, 0.003, -i * 4);
+      dashes.setMatrixAt(i, dashMatrix);
     }
+    dashes.instanceMatrix.needsUpdate = true;
+    road.add(dashes);
     const edgeGeo = new THREE.BoxGeometry(0.1, 0.004, 300);
     const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f2, roughness: 0.8 });
     const curbGeo = new THREE.BoxGeometry(0.18, 0.06, 300);
@@ -1494,8 +1920,27 @@ export function createBikeScene(): BikeController {
       curb.receiveShadow = true;
       road.add(curb);
     }
-    const trunkGeo = new THREE.CylinderGeometry(0.09, 0.12, 1.6, 7);
-    const leafGeo = new THREE.SphereGeometry(1.1, 8, 7);
+    const trunkGeo = new THREE.CylinderGeometry(0.09, 0.12, 1.6, 12);
+    const leafGeo = new THREE.SphereGeometry(1.1, 16, 12);
+    // Vertex noise breaks the low-poly sphere silhouette (audit T11).
+    {
+      let nSeed = 555555;
+      const nRandom = (): number => {
+        nSeed = (Math.imul(nSeed, 1664525) + 1013904223) >>> 0;
+        return nSeed / 4294967296;
+      };
+      const leafPos = leafGeo.getAttribute('position');
+      for (let i = 0; i < leafPos.count; i += 1) {
+        leafPos.setXYZ(
+          i,
+          leafPos.getX(i) + (nRandom() - 0.5) * 0.16,
+          leafPos.getY(i) + (nRandom() - 0.5) * 0.16,
+          leafPos.getZ(i) + (nRandom() - 0.5) * 0.16,
+        );
+      }
+      leafPos.needsUpdate = true;
+      leafGeo.computeVertexNormals();
+    }
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x3e6140, roughness: 1 });
     const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x53794c, roughness: 1 });
@@ -1534,13 +1979,19 @@ export function createBikeScene(): BikeController {
       floor.visible = false;
       shadowCatcher.visible = false;
       contact.visible = false;
-      applyRideWeather();
+      setWeatherInstant(RIDE_WEATHER_PRESETS[rideWeather]);
       bike.rotation.order = 'YXZ';
       bike.rotation.set(0, Math.PI / 2, 0);
       bike.position.set(0, 0, 0);
       controls.enabled = false;
       controls.autoRotate = false;
-      key.castShadow = false;
+      // Ride mode keeps the key shadow, tightened to the bike bounds (audit T13).
+      key.castShadow = true;
+      key.shadow.camera.left = -2.2;
+      key.shadow.camera.right = 2.2;
+      key.shadow.camera.top = 3;
+      key.shadow.camera.bottom = -0.5;
+      key.shadow.camera.updateProjectionMatrix();
       rideSpeed = 0;
       rideT = 0;
       rideDist = 0;
@@ -1574,6 +2025,12 @@ export function createBikeScene(): BikeController {
       chainringMeshes.forEach((ring) => { ring.rotation.z = 0; });
       controls.enabled = true;
       key.castShadow = true;
+      key.shadow.camera.left = -3;
+      key.shadow.camera.right = 3;
+      key.shadow.camera.top = 3;
+      key.shadow.camera.bottom = -1;
+      key.shadow.camera.updateProjectionMatrix();
+      weatherTween = null;
       camera.position.copy(studioCamPos);
       controls.target.copy(studioCamTarget);
       controls.update();
@@ -1688,6 +2145,18 @@ export function createBikeScene(): BikeController {
     materials.forEach((material) => material.dispose());
     paint.texture.dispose();
     logoTexture.dispose();
+    paintSurface.bump.dispose();
+    paintSurface.roughness.dispose();
+    brushedRoughness.dispose();
+    groupBrushed.dispose();
+    cassetteBrushed.dispose();
+    spokeBrushed.dispose();
+    carbonMaps.map.dispose();
+    carbonMaps.roughnessMap.dispose();
+    if (roadTextures) {
+      roadTextures.map.dispose();
+      roadTextures.roughnessMap.dispose();
+    }
     backgroundTexture.dispose();
     floorTexture.dispose();
     contactTexture.dispose();

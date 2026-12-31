@@ -1,73 +1,449 @@
 <template>
-  <view class="page" data-testid="page-fitting">
-    <view class="hero">
-      <text class="hero-title">赛道内改装</text>
-      <text class="hero-sub">占位页 · 业务逻辑接入中</text>
+  <view class="page" :data-weather-scene="weather" data-testid="page-fitting">
+    <view class="stage" :class="`scene-${weather}`">
+      <view id="fitting-stage" class="stage-inner" data-testid="fitting-stage" />
+      <view class="scene-badge">
+        <text class="scene-badge-text">{{ WEATHER_LABELS[weather] }}</text>
+      </view>
     </view>
-    <view class="card">
-      <text class="card-title">规划能力</text>
-      <view class="card-item"><text>· 基于当前装配的赛道场景切换（接入 bikeScene.setRideMode）</text></view>
-      <view class="card-item"><text>· 改装参数实时反馈（骑行空气动力 / 刚性增益）</text></view>
-      <view class="card-item"><text>· 圈速对比与遥测面板（复用 RideTelemetry 口径）</text></view>
-    </view>
-    <view class="card">
-      <text class="card-title">当前装配</text>
-      <view class="card-item"><text>车架：{{ summary.frame.brand }} {{ summary.frame.name }}</text></view>
-      <view class="card-item"><text>套件：{{ summary.groupset.name }}</text></view>
-      <view class="card-item"><text>整车重量：{{ summary.weight.toFixed(2) }} kg</text></view>
-    </view>
+
+    <scroll-view scroll-y class="panel">
+      <!-- F-FITTING-001 天气场景 -->
+      <view class="section">
+        <text class="section-title">天气场景</text>
+        <view class="seg">
+          <view
+            v-for="w in WEATHERS"
+            :key="w"
+            class="seg-item"
+            :class="{ active: weather === w }"
+            :data-testid="`fitting-weather-${w}`"
+            :aria-pressed="weather === w ? 'true' : 'false'"
+            @click="onWeather(w)"
+          >
+            <text class="seg-text">{{ WEATHER_LABELS[w] }}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- F-FITTING-002 试装模式与分类 -->
+      <view class="section">
+        <text class="section-title">安装方式</text>
+        <view class="seg">
+          <view
+            v-for="m in FIT_MODES"
+            :key="m"
+            class="seg-item"
+            :class="{ active: fitMode === m }"
+            :data-testid="`fit-mode-${m}`"
+            :aria-pressed="fitMode === m ? 'true' : 'false'"
+            @click="onFitMode(m)"
+          >
+            <text class="seg-text">{{ FIT_MODE_LABELS[m] }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="section">
+        <text class="section-title">试装分类</text>
+        <view class="seg wrap">
+          <view
+            v-for="c in CATEGORIES"
+            :key="c"
+            class="seg-item"
+            :class="{ active: fitCategory === c }"
+            :data-testid="`fit-category-${c}`"
+            :aria-pressed="fitCategory === c ? 'true' : 'false'"
+            @click="onCategory(c)"
+          >
+            <text class="seg-text">{{ CATEGORY_LABELS[c] }}</text>
+          </view>
+          <view v-for="p in PLACEHOLDER_CATEGORIES" :key="p" class="seg-item disabled">
+            <text class="seg-text">{{ p }} · 后续开放</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- F-FITTING-003 配件卡带 -->
+      <view class="section">
+        <text class="section-title">{{ carouselTitle }}</text>
+        <view id="fitting-carousel" class="carousel" tabindex="0" data-testid="fitting-carousel">
+          <view class="carousel-track">
+            <view
+              v-for="item in carouselItems"
+              :key="item.id"
+              class="fit-card"
+              :class="{ active: item.selected }"
+              :data-testid="`fit-item-${fitCategory}`"
+              :data-item-id="item.id"
+              :aria-pressed="item.selected ? 'true' : 'false'"
+              @click="onPick(item)"
+            >
+              <view class="fit-card-head">
+                <text class="fit-card-name">{{ item.name }}</text>
+                <text v-if="item.depth !== null" class="fit-card-depth">{{ item.depth }}mm</text>
+              </view>
+              <view v-if="item.depth !== null" class="rim-graph">
+                <view class="rim-bar" :style="{ height: rimBarHeight(item.depth) }" />
+              </view>
+              <text class="fit-card-sub">{{ item.sub }}</text>
+              <text class="fit-card-price">¥ {{ item.price.toLocaleString('zh-CN') }}</text>
+            </view>
+          </view>
+        </view>
+        <view class="carousel-nav">
+          <button class="nav-btn" data-testid="carousel-prev" @click="scrollCarousel(-1)">上一组</button>
+          <button class="nav-btn" data-testid="carousel-next" @click="scrollCarousel(1)">下一组</button>
+        </view>
+      </view>
+
+      <!-- F-FITTING-004 试装差值对比 -->
+      <view class="section delta-panel" data-testid="fitting-delta">
+        <text class="section-title">试装差值</text>
+        <text class="delta-note">差值基于进入赛道改装时的整车快照</text>
+        <template v-if="deltas">
+          <view class="delta-row" v-for="attr in deltas.attrs" :key="attr.key">
+            <text class="delta-name">{{ attr.label }}</text>
+            <text class="delta-value" :class="deltaClass(attr.delta)">{{ formatAttrDelta(attr.delta) }}</text>
+          </view>
+          <view class="delta-row">
+            <text class="delta-name">重量差</text>
+            <text class="delta-value" :class="deltaClass(deltas.weight)">{{ formatWeightDelta(deltas.weight) }} kg</text>
+          </view>
+          <view class="delta-row">
+            <text class="delta-name">价格差</text>
+            <text class="delta-value" :class="deltaClass(deltas.price)">¥ {{ formatPriceDelta(deltas.price) }}</text>
+          </view>
+        </template>
+      </view>
+
+      <!-- F-FITTING-006 当前配置与侧风 -->
+      <view class="section" data-testid="fitting-config">
+        <view class="config-head">
+          <text class="section-title">当前配置</text>
+          <text class="fit-label" data-testid="fitting-label">{{ fittingLabel }}</text>
+        </view>
+        <view class="config-row" v-for="line in configLines" :key="line.label" :data-testid="`config-${line.testid}`">
+          <text class="config-label">{{ line.label }}</text>
+          <text class="config-value">{{ line.value }}</text>
+        </view>
+      </view>
+
+      <!-- F-FITTING-005 确认 / 取消 -->
+      <view class="actions">
+        <button class="action-btn primary" data-testid="fitting-confirm" @click="confirmFitting">确认安装</button>
+        <button class="action-btn" data-testid="fitting-cancel" @click="cancelFitting">取消试装</button>
+      </view>
+    </scroll-view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
-import { appStore } from '../../lib/runtime';
-import type { BuildSummary } from '../../lib/types';
+import { onHide, onReady, onShow } from '@dcloudio/uni-app';
+import { appStore, createBikeScene } from '../../lib/runtime';
+import { computeSummary } from '../../lib/store';
+import {
+  ATTRIBUTE_KEYS,
+  ATTRIBUTE_LABELS,
+  FRAMES,
+  GROUPSETS,
+  WHEELSETS
+} from '../../lib/catalog';
+import { WEATHERS, WEATHER_LABELS, rideWeather, setRideWeather } from '../../lib/rideEnv';
+import type { BikeController, BuildState } from '../../lib/types';
 
-const summary = ref<BuildSummary>(appStore.getSummary());
-const unsubscribe = appStore.subscribe(() => {
-  summary.value = appStore.getSummary();
+const FIT_MODES = ['all', 'front', 'rear'] as const;
+type FitMode = (typeof FIT_MODES)[number];
+const FIT_MODE_LABELS: Record<FitMode, string> = { all: '整套', front: '仅前轮', rear: '仅后轮' };
+
+const CATEGORIES = ['complete', 'wheels', 'groupset'] as const;
+type FitCategory = (typeof CATEGORIES)[number];
+const CATEGORY_LABELS: Record<FitCategory, string> = { complete: '整车', wheels: '轮组', groupset: '套件' };
+const PLACEHOLDER_CATEGORIES = ['车把', '码表', '码表架'];
+
+const weather = rideWeather;
+const fitMode = ref<FitMode>('all');
+const fitCategory = ref<FitCategory>('complete');
+
+const state = ref<BuildState>(appStore.getState());
+let bike: BikeController | null = null;
+let unsubscribe: (() => void) | null = null;
+let baseline: BuildState | null = null;
+
+const summary = computed(() => computeSummary(state.value));
+
+// F-FITTING-004 差值相对进入改装页（或最近一次确认安装）的快照
+const baseSummary = computed(() => (baseline ? computeSummary(baseline) : null));
+const deltas = computed(() => {
+  const base = baseSummary.value;
+  if (!base) return null;
+  const cur = summary.value;
+  const attrs = ATTRIBUTE_KEYS.map((key) => ({
+    key,
+    label: ATTRIBUTE_LABELS[key],
+    delta: Number((cur.attributes[key] - base.attributes[key]).toFixed(2))
+  }));
+  return {
+    attrs,
+    weight: Number((cur.weight - base.weight).toFixed(3)),
+    price: cur.price - base.price
+  };
 });
 
-computed(() => summary.value);
+interface CarouselItem {
+  id: string;
+  name: string;
+  sub: string;
+  price: number;
+  depth: number | null;
+  selected: boolean;
+}
+
+const carouselItems = computed<CarouselItem[]>(() => {
+  if (fitCategory.value === 'complete') {
+    return FRAMES.map((frame) => ({
+      id: frame.id,
+      name: `${frame.brand} ${frame.name}`,
+      sub: `${frame.position} · ${frame.weight.toFixed(3)} kg`,
+      price: frame.price,
+      depth: null,
+      selected: state.value.frameId === frame.id
+    }));
+  }
+  if (fitCategory.value === 'groupset') {
+    return GROUPSETS.map((group) => ({
+      id: group.id,
+      name: group.name,
+      sub: `${group.crank} / ${group.cassette}`,
+      price: group.price,
+      depth: null,
+      selected: state.value.groupsetId === group.id
+    }));
+  }
+  return WHEELSETS.map((wheel) => ({
+    id: wheel.id,
+    name: `${wheel.brand} ${wheel.model}`,
+    sub: `${wheel.feature} · 侧风 ${wheel.crosswind}`,
+    price: wheel.price,
+    depth: wheel.depth,
+    selected: fitMode.value === 'rear'
+      ? state.value.rearWheelId === wheel.id
+      : state.value.frontWheelId === wheel.id
+  }));
+});
+
+const carouselTitle = computed(() => `配件卡带（${CATEGORY_LABELS[fitCategory.value]} ${carouselItems.value.length} 件）`);
+
+// F-FITTING-006 当前配置与侧风（整套/仅前取前轮，仅后取后轮）
+const configLines = computed(() => {
+  const s = summary.value;
+  const crosswindWheel = fitMode.value === 'rear' ? s.rearWheel : s.frontWheel;
+  return [
+    { testid: 'frame', label: '车架', value: `${s.frame.brand} ${s.frame.name}` },
+    { testid: 'groupset', label: '套件', value: s.groupset.name },
+    { testid: 'front-wheel', label: '前轮', value: `${s.frontWheel.brand} ${s.frontWheel.model}` },
+    { testid: 'rear-wheel', label: '后轮', value: `${s.rearWheel.brand} ${s.rearWheel.model}` },
+    { testid: 'crosswind', label: '侧风稳定性', value: crosswindWheel.crosswind }
+  ];
+});
+
+const fittingLabel = computed(() => {
+  if (fitCategory.value === 'complete') return '整车车架试装';
+  if (fitCategory.value === 'groupset') return '传动套件试装';
+  if (fitMode.value === 'front') return '前轮试装';
+  if (fitMode.value === 'rear') return '后轮试装';
+  return '整套轮组试装';
+});
+
+function rimBarHeight(depth: number): string {
+  return `${Math.round(8 + depth * 0.5)}px`;
+}
+
+// ── 交互 ──
+function onWeather(next: typeof WEATHERS[number]): void {
+  setRideWeather(next);
+  bike?.setRideWeather?.(next);
+}
+
+function onFitMode(mode: FitMode): void {
+  fitMode.value = mode;
+  // F-FITTING-002：切换安装方式后分类自动回到"轮组"
+  fitCategory.value = 'wheels';
+}
+
+function onCategory(category: FitCategory): void {
+  fitCategory.value = category;
+}
+
+function onPick(item: CarouselItem): void {
+  if (fitCategory.value === 'complete') {
+    appStore.setFrame(item.id);
+    return;
+  }
+  if (fitCategory.value === 'groupset') {
+    appStore.setGroupSet(item.id);
+    return;
+  }
+  // F-FITTING-002：整套模式同时写前后轮，否则写对应轴
+  if (fitMode.value === 'all') {
+    appStore.setWheel('front', item.id);
+    appStore.setWheel('rear', item.id);
+  } else {
+    appStore.setWheel(fitMode.value, item.id);
+  }
+}
+
+function scrollCarousel(direction: number): void {
+  const el = document.getElementById('fitting-carousel');
+  if (!el) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollBy({ left: direction * 360, behavior: reduced ? 'auto' : 'smooth' });
+}
+
+// ── F-FITTING-005 快照与恢复 ──
+function captureBaseline(): void {
+  baseline = appStore.getState();
+}
+
+function confirmFitting(): void {
+  baseline = appStore.getState();
+  uni.showToast({ title: '安装已确认，当前配置已保留', icon: 'none' });
+}
+
+function cancelFitting(): void {
+  if (!baseline) captureBaseline();
+  const snap = baseline!;
+  // 逐项 setter 恢复（无效 id 自动回退默认件）
+  appStore.setFrame(snap.frameId);
+  appStore.setWheel('front', snap.frontWheelId);
+  appStore.setWheel('rear', snap.rearWheelId);
+  appStore.setGroupSet(snap.groupsetId);
+  appStore.setPaint({ ...snap.paint });
+  uni.showToast({ title: '已取消试装，配置已恢复', icon: 'none' });
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') cancelFitting();
+}
+
+// ── 生命周期 ──
+onReady(() => {
+  captureBaseline();
+  const host = document.getElementById('fitting-stage');
+  if (host) {
+    bike = createBikeScene();
+    bike.mount(host);
+    bike.update(state.value);
+    bike.setRideWeather?.(weather.value);
+  }
+  unsubscribe = appStore.subscribe((next) => {
+    state.value = next;
+    bike?.update(next);
+  });
+});
+
+onShow(() => {
+  window.addEventListener('keydown', onKeydown);
+});
+
+onHide(() => {
+  window.removeEventListener('keydown', onKeydown);
+});
 
 onUnmounted(() => {
-  unsubscribe();
+  window.removeEventListener('keydown', onKeydown);
+  unsubscribe?.();
+  unsubscribe = null;
+  bike?.dispose();
+  bike = null;
 });
+
+// ── 差值格式化（F-FITTING-004：|Δ|≤0.05 持平；重量 3 位小数；价格带 +/−）──
+function deltaClass(value: number): string {
+  if (Math.abs(value) <= 0.05) return 'flat';
+  return value > 0 ? 'up' : 'down';
+}
+
+function formatAttrDelta(value: number): string {
+  if (Math.abs(value) <= 0.05) return '· 持平';
+  return `${value > 0 ? '↑ +' : '↓ '}${value.toFixed(1)}`;
+}
+
+function formatWeightDelta(value: number): string {
+  if (Math.abs(value) <= 0.0005) return '±0.000';
+  return `${value > 0 ? '+' : '−'}${Math.abs(value).toFixed(3)}`;
+}
+
+function formatPriceDelta(value: number): string {
+  if (value === 0) return '±0';
+  return `${value > 0 ? '+' : '−'}${Math.abs(value).toLocaleString('zh-CN')}`;
+}
 </script>
 
 <style scoped>
 .page {
-  padding: 32rpx;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
 }
 
-.hero {
-  margin-bottom: 32rpx;
+.stage {
+  flex: none;
+  height: 38vh;
+  min-height: 240px;
+  position: relative;
+  background: radial-gradient(ellipse at center, #171221 0%, #060608 100%);
+  transition: filter 0.4s ease;
 }
 
-.hero-title {
-  display: block;
-  font-size: 44rpx;
-  font-weight: 800;
+/* F-FITTING-001 天气场景 CSS 滤镜 */
+.stage.scene-sunny {
+  filter: saturate(1.08) brightness(1.02);
+}
+
+.stage.scene-dusk {
+  filter: saturate(0.9) hue-rotate(-18deg) brightness(0.82) sepia(0.18);
+}
+
+.stage.scene-rain {
+  filter: saturate(0.62) brightness(0.72) contrast(1.08) hue-rotate(12deg);
+}
+
+.stage-inner {
+  width: 100%;
+  height: 100%;
+}
+
+.scene-badge {
+  position: absolute;
+  top: 16rpx;
+  right: 16rpx;
+  background: rgba(10, 10, 13, 0.72);
+  border: 1rpx solid #26262e;
+  border-radius: 999rpx;
+  padding: 8rpx 20rpx;
+}
+
+.scene-badge-text {
+  font-size: 22rpx;
   color: #e9e7e2;
 }
 
-.hero-sub {
-  display: block;
-  font-size: 24rpx;
-  color: #c8a96a;
-  margin-top: 8rpx;
+.panel {
+  flex: 1;
+  padding: 24rpx;
 }
 
-.card {
+.section {
+  margin-bottom: 28rpx;
   background: #141419;
   border: 1rpx solid #26262e;
   border-radius: 16rpx;
-  padding: 24rpx;
-  margin-bottom: 24rpx;
+  padding: 20rpx;
 }
 
-.card-title {
+.section-title {
   display: block;
   font-size: 28rpx;
   font-weight: 700;
@@ -75,12 +451,214 @@ onUnmounted(() => {
   margin-bottom: 14rpx;
 }
 
-.card-item {
+.seg {
+  display: flex;
+  gap: 12rpx;
+  flex-wrap: nowrap;
+}
+
+.seg.wrap {
+  flex-wrap: wrap;
+}
+
+.seg-item {
+  padding: 12rpx 22rpx;
+  border: 1rpx solid #26262e;
+  border-radius: 12rpx;
+  background: #1a1a20;
+}
+
+.seg-item.active {
+  border-color: #c8102e;
+  background: #1d1116;
+}
+
+.seg-item.disabled {
+  opacity: 0.45;
+}
+
+.seg-text {
+  font-size: 24rpx;
+  color: #a7adb8;
+}
+
+.seg-item.active .seg-text {
+  color: #e9e7e2;
+}
+
+.carousel {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  outline: none;
+}
+
+.carousel-track {
+  display: flex;
+  gap: 16rpx;
+  width: max-content;
+  padding-bottom: 8rpx;
+}
+
+.fit-card {
+  width: 280rpx;
+  flex: none;
+  background: #1a1a20;
+  border: 1rpx solid #26262e;
+  border-radius: 14rpx;
+  padding: 16rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.fit-card.active {
+  border-color: #c8102e;
+  background: #1d1116;
+}
+
+.fit-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8rpx;
+}
+
+.fit-card-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #e9e7e2;
+  flex: 1;
+}
+
+.fit-card-depth {
+  font-size: 20rpx;
+  color: #c8a96a;
+}
+
+.rim-graph {
+  display: flex;
+  align-items: flex-end;
+  height: 48px;
+}
+
+.rim-bar {
+  width: 8px;
+  background: linear-gradient(180deg, #c8a96a, #6b5a33);
+  border-radius: 3px;
+}
+
+.fit-card-sub {
+  font-size: 20rpx;
+  color: #8a8f98;
+}
+
+.fit-card-price {
+  font-size: 22rpx;
+  color: #c8a96a;
+}
+
+.carousel-nav {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 14rpx;
+}
+
+.nav-btn {
+  flex: 1;
+  font-size: 24rpx;
+  color: #e9e7e2;
+  background: #1a1a20;
+  border: 1rpx solid #26262e;
+  border-radius: 12rpx;
+  padding: 10rpx 0;
+  line-height: 1.4;
+}
+
+.delta-note {
+  display: block;
+  font-size: 20rpx;
+  color: #8a8f98;
+  margin-bottom: 12rpx;
+}
+
+.delta-row {
+  display: flex;
+  justify-content: space-between;
   margin-bottom: 8rpx;
 }
 
-.card-item text {
+.delta-name {
   font-size: 24rpx;
   color: #a7adb8;
+}
+
+.delta-value {
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.delta-value.up {
+  color: #e0342b;
+}
+
+.delta-value.down {
+  color: #4caf50;
+}
+
+.delta-value.flat {
+  color: #8a8f98;
+}
+
+.config-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.fit-label {
+  font-size: 22rpx;
+  color: #c8a96a;
+  background: #1d1810;
+  border: 1rpx solid #3a3222;
+  border-radius: 999rpx;
+  padding: 6rpx 18rpx;
+}
+
+.config-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+
+.config-label {
+  font-size: 24rpx;
+  color: #8a8f98;
+}
+
+.config-value {
+  font-size: 24rpx;
+  color: #e9e7e2;
+}
+
+.actions {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: 40rpx;
+}
+
+.action-btn {
+  flex: 1;
+  font-size: 26rpx;
+  color: #e9e7e2;
+  background: #1a1a20;
+  border: 1rpx solid #26262e;
+  border-radius: 14rpx;
+  padding: 16rpx 0;
+  line-height: 1.4;
+}
+
+.action-btn.primary {
+  border-color: #c8102e;
+  background: #1d1116;
 }
 </style>

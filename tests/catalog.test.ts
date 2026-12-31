@@ -120,7 +120,7 @@ describe('computeSummary', () => {
     const frontChanged = store.getSummary();
     expect(frontChanged.frontWheel.id).toBe('zipp-454-nsw');
     expect(frontChanged.rearWheel.id).toBe(DEFAULT_BUILD.rearWheelId);
-    expect(frontChanged.weight).toBe(4.562);
+    expect(frontChanged.weight).toBe(4.583);
     expect(frontChanged.price).toBe(90780);
     expectAttributes(frontChanged.attributes, {
       aero: 99.6,
@@ -134,7 +134,7 @@ describe('computeSummary', () => {
     const rearChanged = store.getSummary();
     expect(rearChanged.frontWheel.id).toBe('zipp-454-nsw');
     expect(rearChanged.rearWheel.id).toBe('bora-ultra-wto-45');
-    expect(rearChanged.weight).toBe(4.465);
+    expect(rearChanged.weight).toBe(4.486);
     expect(rearChanged.price).toBe(94780);
     expectAttributes(rearChanged.attributes, {
       aero: 98.6,

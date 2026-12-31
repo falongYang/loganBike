@@ -99,6 +99,50 @@ const TABS = [
       '3D canvas 元素（data-testid=bike-canvas）应存在且可见'
     );
     record('3D canvas 元素存在', true);
+
+    // ── 断言 5：fitting 页天气按钮存在且点击后 HUD 环境文案变化（F-FITTING-001）──
+    await page.locator('.uni-tabbar__label', { hasText: '赛道内改装' }).first().click({ timeout: ACTION_TIMEOUT_MS });
+    const weatherBtnCount = await poll(
+      async () => {
+        const count = await page.locator('[data-testid^="fitting-weather-"]').count();
+        return count === 3 ? count : null;
+      },
+      '改装页应出现 3 个天气场景按钮'
+    );
+    await page.locator('[data-testid="fitting-weather-rain"]').click({ timeout: ACTION_TIMEOUT_MS });
+    await page.locator('.uni-tabbar__label', { hasText: '骑行 HUD' }).first().click({ timeout: ACTION_TIMEOUT_MS });
+    const weatherText = await poll(
+      async () => {
+        const text = await page.locator('[data-testid="hud-weather-text"]').first().textContent();
+        return text && text.includes('雨') ? text : null;
+      },
+      '改装页切换雨夜后 HUD 环境卡应显示雨天文案'
+    );
+    record('fitting 天气切换同步 HUD 环境文案', true, `buttons=${weatherBtnCount} weatherText="${weatherText}"`);
+
+    // ── 断言 6：HUD 页开始骑行后遥测数字出现（F-HUD-001/002）──
+    await page.keyboard.down('ArrowUp');
+    const speedText = await poll(
+      async () => {
+        const text = await page.locator('[data-testid="hud-speed"]').first().textContent();
+        const speed = Number(text);
+        return Number.isFinite(speed) && speed > 3 ? text : null;
+      },
+      '按住 ↑ 加速后遥测速度应大于 3 km/h'
+    );
+    await page.keyboard.up('ArrowUp');
+    record('HUD 骑行遥测数字出现', true, `speed=${speedText} km/h`);
+
+    // ── 断言 7：几何对比表格行数=6（F-WORKSHOP-002）──
+    await page.locator('.uni-tabbar__label', { hasText: '装车工坊' }).first().click({ timeout: ACTION_TIMEOUT_MS });
+    const geoRows = await poll(
+      async () => {
+        const count = await page.locator('[data-testid="geo-row"]').count();
+        return count === 6 ? count : null;
+      },
+      '几何对比表应包含 6 行车架数据'
+    );
+    record('几何对比表行数=6', true, `rows=${geoRows}`);
   } catch (error) {
     record('未通过', false, error.message);
   } finally {

@@ -1,8 +1,26 @@
 <script setup lang="ts">
 import { onLaunch } from '@dcloudio/uni-app';
+import { appStore } from './lib/runtime';
+import { SHARE_HASH_PREFIX, decodeBuildState } from './lib/share';
 
+// F-DATA-002：URL hash 进页自动还原（#b=<token>）
 onLaunch(() => {
   // 应用启动：store 为懒加载单例，首次页面挂载时创建。
+  window.setTimeout(() => {
+    const hash = window.location.hash || '';
+    if (!hash.startsWith(SHARE_HASH_PREFIX)) return;
+    const restored = decodeBuildState(hash.slice(SHARE_HASH_PREFIX.length));
+    if (!restored) {
+      uni.showToast({ title: '分享链接格式无效，已忽略', icon: 'none' });
+      return;
+    }
+    appStore.setFrame(restored.frameId);
+    appStore.setWheel('front', restored.frontWheelId);
+    appStore.setWheel('rear', restored.rearWheelId);
+    appStore.setGroupSet(restored.groupsetId);
+    appStore.setPaint({ ...restored.paint });
+    uni.showToast({ title: '已载入朋友分享的装车方案', icon: 'none' });
+  }, 300);
 });
 </script>
 

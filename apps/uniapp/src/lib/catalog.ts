@@ -22,7 +22,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'TARMAC SL8',
     position: '全能竞赛',
-    geometry: { stack: 570, reach: 396, headAngle: 73.3, seatAngle: 74.2, wheelbase: 1010 },
+    geometry: { stack: 570, reach: 396, headAngle: 73.3, seatAngle: 74.2, wheelbase: 991 },
     weight: 0.685,
     price: 36990,
     attributes: { aero: 86, lightweight: 88, stiffness: 90, handling: 90, comfort: 84 }
@@ -32,7 +32,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'AETHOS',
     position: '轻量爬坡',
-    geometry: { stack: 577, reach: 398, headAngle: 73.5, seatAngle: 74.3, wheelbase: 1008 },
+    geometry: { stack: 565, reach: 398, headAngle: 73.5, seatAngle: 74.3, wheelbase: 1008 },
     weight: 0.585,
     price: 35990,
     attributes: { aero: 74, lightweight: 96, stiffness: 82, handling: 90, comfort: 90 }
@@ -42,7 +42,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'VENGE',
     position: '气动竞速',
-    geometry: { stack: 554, reach: 408, headAngle: 73.5, seatAngle: 76.0, wheelbase: 1003 },
+    geometry: { stack: 554, reach: 395, headAngle: 73.5, seatAngle: 73.25, wheelbase: 1003 },
     weight: 0.89,
     price: 32990,
     attributes: { aero: 96, lightweight: 74, stiffness: 92, handling: 80, comfort: 56 }
@@ -53,7 +53,7 @@ export const FRAMES: FrameModel[] = [
     name: 'ROUBAIX',
     position: '长途耐力',
     geometry: { stack: 601, reach: 388, headAngle: 73.0, seatAngle: 74.5, wheelbase: 1020 },
-    weight: 0.92,
+    weight: 0.825,
     price: 28990,
     attributes: { aero: 72, lightweight: 78, stiffness: 78, handling: 86, comfort: 98 }
   },
@@ -72,7 +72,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'TARMAC SL7',
     position: '经典全能',
-    geometry: { stack: 575, reach: 395, headAngle: 73.3, seatAngle: 74.0, wheelbase: 1008 },
+    geometry: { stack: 555, reach: 395, headAngle: 73.3, seatAngle: 74.0, wheelbase: 1008 },
     weight: 0.79,
     price: 24990,
     attributes: { aero: 82, lightweight: 82, stiffness: 86, handling: 88, comfort: 82 }
@@ -121,7 +121,7 @@ export const WHEELSETS: WheelSet[] = [
     depth: 53,
     feature: '53 / 58 mm Sawtooth 波浪圈 · 无钩真空',
     crosswind: '中',
-    weight: 0.679,
+    weight: 0.7,
     price: 16495,
     attributes: { aero: 96, lightweight: 88, stiffness: 91, handling: 82, comfort: 76 }
   },
@@ -132,7 +132,7 @@ export const WHEELSETS: WheelSet[] = [
     depth: 58,
     feature: '综合气动 · 无钩真空',
     crosswind: '高',
-    weight: 0.735,
+    weight: 0.7795,
     price: 7995,
     attributes: { aero: 91, lightweight: 82, stiffness: 87, handling: 82, comfort: 80 }
   },
@@ -154,7 +154,7 @@ export const WHEELSETS: WheelSet[] = [
     depth: 45,
     feature: '波浪圈轻量版 · 无钩真空',
     crosswind: '中',
-    weight: 0.628,
+    weight: 0.654,
     price: 14995,
     attributes: { aero: 84, lightweight: 94, stiffness: 87, handling: 91, comfort: 89 }
   },
@@ -220,7 +220,7 @@ export const WHEELSETS: WheelSet[] = [
     depth: 38,
     feature: '前 38 / 后 42 mm · 爬坡综合',
     crosswind: '低',
-    weight: 0.675,
+    weight: 0.69,
     price: 12495,
     attributes: { aero: 80, lightweight: 89, stiffness: 86, handling: 92, comfort: 90 }
   },
@@ -231,7 +231,7 @@ export const WHEELSETS: WheelSet[] = [
     depth: 60,
     feature: '前 60 / 后 67 mm · 平路高速',
     crosswind: '高',
-    weight: 0.775,
+    weight: 0.7285,
     price: 13995,
     attributes: { aero: 97, lightweight: 78, stiffness: 94, handling: 78, comfort: 52 }
   },
@@ -286,7 +286,7 @@ export const WHEELSETS: WheelSet[] = [
     depth: 40,
     feature: '爬坡冲刺兼顾 · USB 陶瓷轴承',
     crosswind: '中',
-    weight: 0.71,
+    weight: 0.735,
     price: 8495,
     attributes: { aero: 82, lightweight: 84, stiffness: 90, handling: 89, comfort: 88 }
   }
@@ -330,7 +330,7 @@ export const GROUPSETS: GroupSet[] = [
     id: 'sram-red-axs',
     name: 'SRAM RED AXS',
     crank: '48/35T',
-    cassette: '10-36T',
+    cassette: '10-28T',
     style: '无线旗舰',
     detail: '2×12 速无线电子变速 · 功率计 · 油压碟刹',
     weight: 2.496,

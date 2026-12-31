@@ -133,13 +133,13 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     if (rideRecorder) return;
     const canvas = bike.getCanvas?.();
     if (!canvas || typeof MediaRecorder === 'undefined') {
-      showToast('当前浏览器不支持骑行录制');
+      showToast('当前浏览器不支持骑行录制', 'warning');
       return;
     }
     const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
       .find((type) => MediaRecorder.isTypeSupported(type));
     if (!mime) {
-      showToast('当前浏览器不支持 WebM 录制');
+      showToast('当前浏览器不支持 WebM 录制', 'warning');
       return;
     }
     const stream = canvas.captureStream(30);
@@ -159,7 +159,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       link.click();
       link.remove();
       URL.revokeObjectURL(link.href);
-      showToast('骑行录像已导出为 WebM');
+      showToast('骑行录像已导出为 WebM', 'success');
     };
     recorder.start(1000);
     rideRecorder = recorder;
@@ -478,7 +478,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
             </aside>
             <div class="studio-stage fitting-stage" data-weather-scene="sunny">
               <div class="bike-stage" data-bike-stage="fitting" aria-label="赛道试装三维预览"></div>
-              <div class="scene-label"><span data-scene-label>晴日</span><small>CSS SCENE FILTER</small></div>
+              <div class="scene-label"><span data-scene-label>晴日</span><small>3D WEATHER SYNC</small></div>
               <div class="fit-stage-caption"><span data-fit-selection-label>前轮试装</span><strong data-fit-selection-name>—</strong></div>
             </div>
             <aside class="fit-details">
@@ -627,10 +627,13 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     });
   }
 
-  function showToast(message: string): void {
+  type ToastTone = 'success' | 'warning' | 'danger' | 'info';
+
+  function showToast(message: string, tone: ToastTone = 'info'): void {
     const toast = query('[data-toast]');
     window.clearTimeout(toastTimer);
     toast.textContent = message;
+    toast.dataset.tone = tone;
     toast.classList.add('is-visible');
     toastTimer = window.setTimeout(() => {
       toast.classList.remove('is-visible');
@@ -860,6 +863,11 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     ranges.forEach((key) => {
       const input = query<HTMLInputElement>(`[data-paint-range="${key}"]`);
       input.value = String(paint[key]);
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const rangeSpan = max - min;
+      const fill = rangeSpan > 0 ? ((Number(input.value) - min) / rangeSpan) * 100 : 0;
+      input.style.setProperty('--lb-fill', `${Math.max(0, Math.min(100, fill))}%`);
       const suffix = key.startsWith('angle') ? '°' : '%';
       setText(`[data-range-output="${key}"]`, `${paint[key]}${suffix}`);
       input.disabled = paint.splitMode === 'single'
@@ -922,7 +930,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   function cancelFitting(): void {
     if (!fittingSnapshot) captureFittingBaseline();
     if (fittingSnapshot) restoreBuild(fittingSnapshot);
-    showToast('已取消试装，恢复进入本页时的配置');
+    showToast('已取消试装，恢复进入本页时的配置', 'info');
   }
 
   function mountActiveBike(): void {
@@ -975,7 +983,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     const saved = store.saveBuild(name);
     if (input) input.value = '';
     renderSavedBuilds();
-    showToast(`方案「${saved.name}」已保存到本地车库`);
+    showToast(`方案「${saved.name}」已保存到本地车库`, 'success');
   }
 
   function takeSnapshot(): void {
@@ -988,9 +996,9 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       root.append(link);
       link.click();
       link.remove();
-      showToast('摄影完成，PNG 已开始下载');
+      showToast('摄影完成，PNG 已开始下载', 'success');
     } catch {
-      showToast('暂时无法生成摄影图片，请稍后重试');
+      showToast('暂时无法生成摄影图片，请稍后重试', 'warning');
     }
   }
 
@@ -1010,9 +1018,9 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         document.execCommand('copy');
         holder.remove();
       }
-      showToast('分享链接已复制，发给朋友即可还原这台整车');
+      showToast('分享链接已复制，发给朋友即可还原这台整车', 'success');
     } catch {
-      showToast('复制失败，请从地址栏手动复制当前链接');
+      showToast('复制失败，请从地址栏手动复制当前链接', 'warning');
     }
   }
 
@@ -1020,7 +1028,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     if (!location.hash.startsWith(SHARE_HASH_PREFIX)) return;
     const decoded = decodeBuildState(location.hash.slice(SHARE_HASH_PREFIX.length));
     if (!decoded) {
-      showToast('分享链接格式无效，已忽略');
+      showToast('分享链接格式无效，已忽略', 'warning');
       return;
     }
     store.setFrame(decoded.frameId);
@@ -1028,7 +1036,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     store.setWheel('front', decoded.frontWheelId);
     store.setWheel('rear', decoded.rearWheelId);
     store.setPaint(decoded.paint);
-    showToast('已载入朋友分享的装车方案');
+    showToast('已载入朋友分享的装车方案', 'success');
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1240,14 +1248,14 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     if (button.dataset.loadBuild) {
       if (store.loadBuild(button.dataset.loadBuild)) {
         switchView('workshop');
-        showToast('方案已载入，整车配置已同步');
-      } else showToast('未找到该方案，可能已被删除');
+        showToast('方案已载入，整车配置已同步', 'success');
+      } else showToast('未找到该方案，可能已被删除', 'warning');
       return;
     }
     if (button.dataset.deleteBuild) {
       store.deleteBuild(button.dataset.deleteBuild);
       renderSavedBuilds();
-      showToast('方案已从本地车库删除');
+      showToast('方案已从本地车库删除', 'info');
       return;
     }
 
@@ -1257,17 +1265,17 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         break;
       case 'reset-paint':
         store.resetPaint();
-        showToast('涂装已重置为出厂设置');
+        showToast('涂装已重置为出厂设置', 'info');
         break;
       case 'swap-colors':
         store.swapPrimarySecondary();
-        showToast('主色与副色已交换');
+        showToast('主色与副色已交换', 'info');
         break;
       case 'apply-preset': {
         const preset = PAINT_PRESETS.find((item) => item.id === button.dataset.presetId);
         if (!preset) break;
         store.setPaint(preset.paint);
-        showToast(`已应用预设「${preset.name}」`);
+        showToast(`已应用预设「${preset.name}」`, 'success');
         break;
       }
       case 'edit-logo':
@@ -1340,7 +1348,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       case 'confirm-fit':
         captureFittingBaseline();
         renderState(store.getState());
-        showToast('安装已确认，当前配置已保留');
+        showToast('安装已确认，当前配置已保留', 'success');
         break;
       case 'cancel-fit':
         cancelFitting();
@@ -1382,7 +1390,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     else {
       input.value = activePaintColor().toUpperCase();
       input.classList.remove('is-invalid');
-      showToast('请输入 6 位 HEX 色值，例如 #E0342B');
+      showToast('请输入 6 位 HEX 色值，例如 #E0342B', 'warning');
     }
   });
 
