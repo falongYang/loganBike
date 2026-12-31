@@ -1,4 +1,5 @@
-import { FRAMES as frames, GROUPSETS as groupsets, PAINT_COLORS, WHEELSETS as wheels } from './catalog';
+import { decodeBuildState, encodeBuildState, SHARE_HASH_PREFIX } from './share';
+import { FRAMES as frames, GROUPSETS as groupsets, PAINT_COLORS, PAINT_PRESETS, WHEELSETS as wheels } from './catalog';
 import type {
   AppView,
   AttributeKey,
@@ -13,9 +14,12 @@ import type {
   PaintMaterial,
   PaintZone,
   RideTelemetry,
+  RideWeather,
   SplitMode,
   WheelSet
 } from './types';
+
+type Weather = RideWeather;
 import './styles.css';
 
 const ATTRIBUTE_LABELS: Record<AttributeKey, string> = {
@@ -49,7 +53,13 @@ const FOCUS_BUTTONS: Array<{ label: string; part: FocusPart; key: string }> = [
 type PaintTab = 'design' | 'color' | 'logo';
 type FitMode = 'all' | Axle;
 type FitCategory = 'complete' | 'wheels' | 'groupset';
-type Weather = 'sunny' | 'dusk' | 'rain';
+
+const WEATHER_ENV: Record<Weather, { icon: string; label: string; wind: number }> = {
+  sunny: { icon: '☀', label: '晴日', wind: 2.1 },
+  dusk: { icon: '🌇', label: '黄昏', wind: 1.4 },
+  rain: { icon: '🌧', label: '雨夜', wind: 3.8 },
+};
+
 
 const money = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
@@ -116,12 +126,68 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   let rideLast = 0;
   let rideCamIndex = 0;
   const rideKeys = { throttle: false, brake: false, sway: false };
+  let rideRecorder: MediaRecorder | null = null;
+  let rideRecordChunks: Blob[] = [];
+
+  function startRideRecording(): void {
+    if (rideRecorder) return;
+    const canvas = bike.getCanvas?.();
+    if (!canvas || typeof MediaRecorder === 'undefined') {
+      showToast('当前浏览器不支持骑行录制');
+      return;
+    }
+    const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      .find((type) => MediaRecorder.isTypeSupported(type));
+    if (!mime) {
+      showToast('当前浏览器不支持 WebM 录制');
+      return;
+    }
+    const stream = canvas.captureStream(30);
+    rideRecordChunks = [];
+    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) rideRecordChunks.push(event.data);
+    };
+    recorder.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      if (rideRecordChunks.length === 0) return;
+      const blob = new Blob(rideRecordChunks, { type: mime.split(';')[0] });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `LOGAN-RIDE-${Date.now()}.webm`;
+      root.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(link.href);
+      showToast('骑行录像已导出为 WebM');
+    };
+    recorder.start(1000);
+    rideRecorder = recorder;
+    renderRideRecordToggle();
+  }
+
+  function stopRideRecording(): void {
+    if (!rideRecorder) return;
+    const recorder = rideRecorder;
+    rideRecorder = null;
+    recorder.stop();
+    renderRideRecordToggle();
+  }
+
+  function renderRideRecordToggle(): void {
+    const button = query<HTMLButtonElement>('[data-action="ride-record"]');
+    const recording = Boolean(rideRecorder);
+    button.textContent = recording ? '■ 结束录制' : '● 录制骑行';
+    button.setAttribute('aria-pressed', String(recording));
+    button.classList.toggle('is-recording', recording);
+  }
 
   const frameButtons = frames.map((frame) => `
     <button type="button" class="frame-option" data-frame-id="${escapeHtml(frame.id)}" aria-pressed="false">
       <span class="option-brand">${escapeHtml(frame.brand)}</span>
       <strong>${escapeHtml(frame.name)}</strong>
       <span>${escapeHtml(frame.position)}</span>
+      <small>STACK / REACH ${frame.geometry.stack} / ${frame.geometry.reach} mm</small>
     </button>`).join('');
 
   const groupsetButtons = groupsets.map((groupset) => `
@@ -206,6 +272,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
                 </div>
                 <button type="button" data-action="auto-rotate" aria-pressed="false">自动旋转</button>
                 <button type="button" data-action="snapshot">摄影 PNG</button>
+                <button type="button" data-action="share-link">分享链接</button>
               </div>
             </div>
           </div>
@@ -216,6 +283,23 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
               <section class="control-section">
                 <div class="section-heading"><h3>车架</h3><span>${frames.length} 款</span></div>
                 <div class="frame-grid">${frameButtons}</div>
+                <div class="geo-compare">
+                  <div class="section-heading"><h3>几何对比 <small>56 号标称近似值</small></h3></div>
+                  <table class="geo-table" aria-label="车架几何对比">
+                    <thead><tr><th>车架</th><th>Stack</th><th>Reach</th><th>头管角</th><th>座管角</th><th>轴距</th></tr></thead>
+                    <tbody>
+                      ${frames.map((frame) => `
+                        <tr data-geo-row="${escapeHtml(frame.id)}">
+                          <th>${escapeHtml(frame.name)}</th>
+                          <td>${frame.geometry.stack}</td>
+                          <td>${frame.geometry.reach}</td>
+                          <td>${frame.geometry.headAngle.toFixed(1)}°</td>
+                          <td>${frame.geometry.seatAngle.toFixed(1)}°</td>
+                          <td>${frame.geometry.wheelbase}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
               </section>
               <section class="control-section">
                 <div class="section-heading"><h3>电子套件</h3><span>${groupsets.length} 款</span></div>
@@ -273,6 +357,13 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
                 <button type="button" role="tab" data-paint-tab="color" aria-selected="true">颜色与漆面</button>
                 <button type="button" role="tab" data-paint-tab="logo" aria-selected="false">车标 LOGO</button>
               </div>
+
+              <section class="control-section">
+                <div class="section-heading"><h3>涂装预设</h3><span>${PAINT_PRESETS.length} 套</span></div>
+                <div class="preset-grid">
+                  ${PAINT_PRESETS.map((preset) => `<button type="button" class="preset-chip" data-preset-id="${escapeHtml(preset.id)}" data-action="apply-preset" aria-pressed="false"><i style="--swatch:${preset.paint.primary}"></i>${escapeHtml(preset.name)}</button>`).join('')}
+                </div>
+              </section>
 
               <section class="control-section paint-zone-section">
                 <div class="section-heading"><h3>配色区域</h3><button type="button" class="text-button" data-action="swap-colors">交换主副色</button></div>
@@ -446,7 +537,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
                 </svg>
                 <div class="cap">小川藏线 · 赛段 2/4</div>
               </div>
-              <div class="hud-env hud-card"><span>☀ <b>晴日</b></span><span class="sep">|</span><span>侧风 <b>2.1</b> m/s</span><span class="sep">|</span><span data-ride-clock>14:32</span></div>
+              <div class="hud-env hud-card"><span><i data-ride-env-icon>☀</i> <b data-ride-env-label>晴日</b></span><span class="sep">|</span><span>侧风 <b data-ride-wind>2.1</b> m/s</span><span class="sep">|</span><span data-ride-clock>14:32</span></div>
               <div class="hud-dash">
                 <div class="hud-side hud-card">
                   <div class="big"><b data-ride-cadence>0</b><span>RPM</span></div>
@@ -476,6 +567,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
               <div class="ride-hint"><kbd>↑</kbd>加速 <kbd>↓</kbd>刹车 <kbd>空格</kbd>摇车 <kbd>C</kbd>切换视角 <kbd>Esc</kbd>返回装车</div>
               <div class="ride-controls">
                 <button type="button" class="primary-action ride-toggle" data-action="start-ride" aria-pressed="true">结束试骑</button>
+                <button type="button" class="secondary-action" data-action="ride-record" aria-pressed="false">● 录制骑行</button>
                 <button type="button" class="secondary-action" data-action="return-workshop">返回装车</button>
               </div>
             </div>
@@ -548,6 +640,15 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
 
   function activePaintColor(): string {
     return currentState.paint[currentState.paint.activeZone];
+  }
+
+  function activePresetId(): string {
+    const match = PAINT_PRESETS.find((preset) => preset.paint.primary === currentState.paint.primary
+      && preset.paint.secondary === currentState.paint.secondary
+      && preset.paint.accent === currentState.paint.accent
+      && preset.paint.finish === currentState.paint.finish
+      && preset.paint.material === currentState.paint.material);
+    return match ? match.id : '';
   }
 
   function updateZoneColor(color: string): void {
@@ -702,6 +803,9 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     scopeOptionSelectors(currentView);
 
     setPressed('[data-frame-id]', (button) => button.dataset.frameId === currentState.frameId);
+    root.querySelectorAll<HTMLElement>('[data-geo-row]').forEach((row) => {
+      row.classList.toggle('is-current', row.dataset.geoRow === currentState.frameId);
+    });
     setPressed('[data-groupset-id]', (button) => button.dataset.groupsetId === currentState.groupsetId);
     root.querySelectorAll<HTMLElement>('[data-wheel-id]').forEach((button) => {
       if (button.closest('[data-fit-strip]')) return;
@@ -739,6 +843,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
 
     setPressed('[data-paint-zone]', (button) => button.dataset.paintZone === paint.activeZone);
     setPressed('[data-color]', (button) => button.dataset.color?.toUpperCase() === activePaintColor().toUpperCase());
+    setPressed('[data-preset-id]', (button) => button.dataset.presetId === activePresetId());
     setPressed('[data-material]', (button) => button.dataset.material === paint.material);
     setPressed('[data-finish]', (button) => button.dataset.finish === paint.finish);
     setPressed('[data-split]', (button) => button.dataset.split === paint.splitMode);
@@ -889,6 +994,43 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     }
   }
 
+  async function shareBuildLink(): Promise<void> {
+    const token = encodeBuildState(store.getState());
+    const url = `${location.origin}${location.pathname}${SHARE_HASH_PREFIX}${token}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const holder = document.createElement('textarea');
+        holder.value = url;
+        holder.style.position = 'fixed';
+        holder.style.opacity = '0';
+        document.body.append(holder);
+        holder.select();
+        document.execCommand('copy');
+        holder.remove();
+      }
+      showToast('分享链接已复制，发给朋友即可还原这台整车');
+    } catch {
+      showToast('复制失败，请从地址栏手动复制当前链接');
+    }
+  }
+
+  function applySharedFromHash(): void {
+    if (!location.hash.startsWith(SHARE_HASH_PREFIX)) return;
+    const decoded = decodeBuildState(location.hash.slice(SHARE_HASH_PREFIX.length));
+    if (!decoded) {
+      showToast('分享链接格式无效，已忽略');
+      return;
+    }
+    store.setFrame(decoded.frameId);
+    store.setGroupSet(decoded.groupsetId);
+    store.setWheel('front', decoded.frontWheelId);
+    store.setWheel('rear', decoded.rearWheelId);
+    store.setPaint(decoded.paint);
+    showToast('已载入朋友分享的装车方案');
+  }
+
   const SVG_NS = 'http://www.w3.org/2000/svg';
   function gaugePoint(r: number, deg: number): [number, number] {
     const a = (deg * Math.PI) / 180;
@@ -963,6 +1105,9 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     query<HTMLElement>('[data-ride-energy-bar]').style.width = `${t.energy}%`;
     setText('[data-ride-hr]', `${t.hr} bpm`);
     setText('[data-ride-dist]', `${t.dist.toFixed(1)} km`);
+    const clock = 14 * 60 + 32 + Math.floor(t.time);
+    setText('[data-ride-clock]', `${String(Math.floor(clock / 60) % 24).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}`);
+    setText('[data-ride-wind]', Math.max(0.2, WEATHER_ENV[weather].wind + Math.sin(t.time * 0.9) * 0.6).toFixed(1));
     gaugeSet(t.speed);
     const prog = (t.time * 0.02) % 1;
     query('[data-ride-arrow]').setAttribute(
@@ -989,6 +1134,8 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     rideKeys.throttle = false;
     rideKeys.brake = false;
     rideKeys.sway = false;
+    bike.setRideWeather?.(weather);
+    applyHudEnv();
     bike.setRideMode(true);
     rideLast = performance.now();
     rideRaf = requestAnimationFrame(rideLoop);
@@ -998,11 +1145,19 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     if (!riding) return;
     riding = false;
     cancelAnimationFrame(rideRaf);
+    stopRideRecording();
     rideKeys.throttle = false;
     rideKeys.brake = false;
     rideKeys.sway = false;
     bike.setRideMode(false);
     renderRideToggle();
+  }
+
+  function applyHudEnv(): void {
+    const env = WEATHER_ENV[weather];
+    setText('[data-ride-env-icon]', env.icon);
+    setText('[data-ride-env-label]', env.label);
+    setText('[data-ride-wind]', env.wind.toFixed(1));
   }
 
   root.addEventListener('click', (event) => {
@@ -1078,6 +1233,8 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       query<HTMLElement>('[data-weather-scene]').dataset.weatherScene = weather;
       setPressed('[data-weather]', (item) => item.dataset.weather === weather);
       setText('[data-scene-label]', weather === 'sunny' ? '晴日' : weather === 'dusk' ? '黄昏' : '雨夜');
+      bike.setRideWeather?.(weather);
+      applyHudEnv();
       return;
     }
     if (button.dataset.loadBuild) {
@@ -1106,6 +1263,13 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         store.swapPrimarySecondary();
         showToast('主色与副色已交换');
         break;
+      case 'apply-preset': {
+        const preset = PAINT_PRESETS.find((item) => item.id === button.dataset.presetId);
+        if (!preset) break;
+        store.setPaint(preset.paint);
+        showToast(`已应用预设「${preset.name}」`);
+        break;
+      }
       case 'edit-logo':
         paintTab = 'color';
         renderPaintTabs();
@@ -1152,6 +1316,9 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       case 'snapshot':
         takeSnapshot();
         break;
+      case 'share-link':
+        void shareBuildLink();
+        break;
       case 'gear-demo':
         gearOpen = !gearOpen;
         renderGearStrip();
@@ -1184,6 +1351,10 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       case 'start-ride':
         if (riding) stopRide();
         else startRide();
+        break;
+      case 'ride-record':
+        if (rideRecorder) stopRideRecording();
+        else startRideRecording();
         break;
     }
   });
@@ -1254,6 +1425,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   });
 
   buildGauge();
+  applySharedFromHash();
   renderPaintTabs();
   switchView('workshop');
   store.subscribe((state) => {

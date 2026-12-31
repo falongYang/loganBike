@@ -61,6 +61,21 @@ describe('catalog', () => {
     ]);
   });
 
+  it('carries positive 56cm frame geometry on every frame', () => {
+    for (const frame of FRAMES) {
+      expect(frame.geometry.stack).toBeGreaterThan(480);
+      expect(frame.geometry.stack).toBeLessThan(650);
+      expect(frame.geometry.reach).toBeGreaterThan(360);
+      expect(frame.geometry.reach).toBeLessThan(430);
+      expect(frame.geometry.headAngle).toBeGreaterThan(70);
+      expect(frame.geometry.headAngle).toBeLessThan(76);
+      expect(frame.geometry.seatAngle).toBeGreaterThan(72);
+      expect(frame.geometry.seatAngle).toBeLessThan(78);
+      expect(frame.geometry.wheelbase).toBeGreaterThan(970);
+      expect(frame.geometry.wheelbase).toBeLessThan(1060);
+    }
+  });
+
   it('keeps weights, prices and paint values internally valid', () => {
     for (const item of [...FRAMES, ...WHEELSETS, ...GROUPSETS]) {
       expect(item.weight).toBeGreaterThan(0);

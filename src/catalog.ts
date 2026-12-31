@@ -21,6 +21,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'TARMAC SL8',
     position: '全能竞赛',
+    geometry: { stack: 570, reach: 396, headAngle: 73.3, seatAngle: 74.2, wheelbase: 1010 },
     weight: 0.685,
     price: 36990,
     attributes: { aero: 86, lightweight: 88, stiffness: 90, handling: 90, comfort: 84 }
@@ -30,6 +31,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'AETHOS',
     position: '轻量爬坡',
+    geometry: { stack: 577, reach: 398, headAngle: 73.5, seatAngle: 74.3, wheelbase: 1008 },
     weight: 0.585,
     price: 35990,
     attributes: { aero: 74, lightweight: 96, stiffness: 82, handling: 90, comfort: 90 }
@@ -39,6 +41,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'VENGE',
     position: '气动竞速',
+    geometry: { stack: 554, reach: 408, headAngle: 73.5, seatAngle: 76.0, wheelbase: 1003 },
     weight: 0.89,
     price: 32990,
     attributes: { aero: 96, lightweight: 74, stiffness: 92, handling: 80, comfort: 56 }
@@ -48,6 +51,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'ROUBAIX',
     position: '长途耐力',
+    geometry: { stack: 601, reach: 388, headAngle: 73.0, seatAngle: 74.5, wheelbase: 1020 },
     weight: 0.92,
     price: 28990,
     attributes: { aero: 72, lightweight: 78, stiffness: 78, handling: 86, comfort: 98 }
@@ -57,6 +61,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'ALLEZ SPRINT',
     position: '铝合金绕圈赛',
+    geometry: { stack: 564, reach: 404, headAngle: 73.6, seatAngle: 74.5, wheelbase: 1005 },
     weight: 1.18,
     price: 12990,
     attributes: { aero: 76, lightweight: 66, stiffness: 86, handling: 90, comfort: 76 }
@@ -66,6 +71,7 @@ export const FRAMES: FrameModel[] = [
     brand: 'LOGAN',
     name: 'TARMAC SL7',
     position: '经典全能',
+    geometry: { stack: 575, reach: 395, headAngle: 73.3, seatAngle: 74.0, wheelbase: 1008 },
     weight: 0.79,
     price: 24990,
     attributes: { aero: 82, lightweight: 82, stiffness: 86, handling: 88, comfort: 82 }
@@ -380,6 +386,45 @@ export const DEFAULT_PAINT: PaintConfig = {
   angle1: 0,
   angle2: 180
 };
+
+export interface PaintPreset {
+  id: string;
+  name: string;
+  paint: PaintConfig;
+}
+
+export const PAINT_PRESETS: PaintPreset[] = [
+  {
+    id: 'preset-heritage-cream',
+    name: '奶油复古',
+    paint: { ...DEFAULT_PAINT }
+  },
+  {
+    id: 'preset-rosso-corse',
+    name: '竞速红',
+    paint: { ...DEFAULT_PAINT, primary: '#C8102E', secondary: '#141414', accent: '#E9E7E2', logo: '#FFFFFF', splitMode: 'single', finish: 'metallic' }
+  },
+  {
+    id: 'preset-midnight-aero',
+    name: '午夜气动',
+    paint: { ...DEFAULT_PAINT, primary: '#101418', secondary: '#2E4A62', accent: '#7FD4FF', logo: '#7FD4FF', splitMode: 'single', finish: 'pearl' }
+  },
+  {
+    id: 'preset-chameleon-flake',
+    name: '变色龙',
+    paint: { ...DEFAULT_PAINT, primary: '#1F3D2B', secondary: '#7A4FA3', accent: '#C8A96A', logo: '#E9E7E2', material: 'chameleon', finish: 'pearl', splitMode: 'triple', gradient: 65, split1: 28, split2: 64 }
+  },
+  {
+    id: 'preset-classic-gold',
+    name: '香槟金',
+    paint: { ...DEFAULT_PAINT, primary: '#C8A96A', secondary: '#141414', accent: '#C8102E', logo: '#E9E7E2', finish: 'metallic', splitMode: 'dual', split1: 45 }
+  },
+  {
+    id: 'preset-stage-race',
+    name: '车队版',
+    paint: { ...DEFAULT_PAINT, primary: '#F4C50A', secondary: '#141414', accent: '#C8102E', logo: '#141414', finish: 'gloss', splitMode: 'dual', split1: 55, angle1: 8 }
+  }
+];
 
 export const DEFAULT_BUILD: BuildState = {
   frameId: 'logan-tarmac-sl8',

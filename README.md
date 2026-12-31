@@ -42,10 +42,11 @@ Vite 7 + TypeScript（strict）+ Three.js + Vitest + Playwright；`vite-plugin-s
 | 模块 | 职责 |
 | --- | --- |
 | `src/types.ts` | 接口契约：BuildState / BuildSummary / BikeStore / BikeController / RideTelemetry |
-| `src/catalog.ts` | 目录：6 车架 / 19 轮组 / 4 套件 / 24 色 / 默认值 |
+| `src/catalog.ts` | 目录：6 车架（含 56 号几何）/ 19 轮组 / 4 套件 / 24 色 / 6 涂装预设 / 默认值 |
 | `src/store.ts` | 状态、汇总计算、localStorage 持久化（node 环境内存退化） |
 | `src/bikeScene.ts` | Three.js 程序化车辆 / 摄影棚 / 道路试骑 / 分区涂装材质 / 镜头 |
-| `src/ui.ts` | 四视图 DOM、交互、HUD 覆盖层、保存方案、toast |
+| `src/ui.ts` | 四视图 DOM、交互、HUD 覆盖层、保存方案、分享链接、骑行录制、toast |
+| `src/share.ts` | 分享链接编解码（URL-safe base64，严格校验） |
 | `src/styles.css` | 深黑摄影棚视觉、响应式、focus / reduced-motion |
 | `src/main.ts` | 组装 store + bike + ui |
 
@@ -59,7 +60,7 @@ Vite 7 + TypeScript（strict）+ Three.js + Vitest + Playwright；`vite-plugin-s
 
 ```
 src/            源码（7 模块）
-tests/          catalog.test.ts（单元）/ e2e.cjs（浏览器）
+tests/          catalog.test.ts / share.test.ts（单元）/ e2e.cjs（浏览器）
 design/         ui-restoration.html 界面复原稿
 dist/           单文件构建产物 index.html
 legacy/         早期单文件版（含 HUD 原型），保留作参考
@@ -68,6 +69,9 @@ legacy/         早期单文件版（含 HUD 原型），保留作参考
 ## 说明
 
 - `legacy/` 为整合前的早期实现，其试骑 HUD 已移植进 V2 的「骑行 HUD」视图；保留仅供对照，不参与构建。
+- 车架几何对比面板展示 6 款车架的 Stack / Reach / 头管角 / 座管角 / 轴距（56 号标称近似值）。
+- 「分享链接」把整套 BuildState 编码进 URL `#b=` 片段；「骑行录制」在骑行结束时自动导出 30fps WebM。
+- CI：`.github/workflows/ci.yml` 在 push/PR 时跑类型检查、单元测试、构建与 Playwright e2e。
 - 品牌：LOGAN CYCLING CLUB。界面基线见 `design/ui-restoration.html`。
 - 支持桌面与移动（390px 无横向溢出）；尊重 `prefers-reduced-motion`。
 

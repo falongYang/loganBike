@@ -21,9 +21,18 @@ export interface FrameModel {
   brand: string;
   name: string;
   position: string;
+  geometry: FrameGeometry;
   weight: number;
   price: number;
   attributes: Attributes;
+}
+
+export interface FrameGeometry {
+  stack: number;
+  reach: number;
+  headAngle: number;
+  seatAngle: number;
+  wheelbase: number;
 }
 
 export interface WheelSet {
@@ -115,6 +124,8 @@ export interface RideInput {
   sway: boolean;
 }
 
+export type RideWeather = 'sunny' | 'dusk' | 'rain';
+
 export interface RideTelemetry {
   speed: number;
   cadence: number;
@@ -141,8 +152,10 @@ export interface BikeController {
   resize(): void;
   snapshot(): string;
   dispose(): void;
+  getCanvas?(): HTMLCanvasElement;
   setRideMode(on: boolean): void;
   rideTick(dt: number, input: RideInput): RideTelemetry;
+  setRideWeather?(weather: RideWeather): void;
   setRideCamera?(i: number): void;
 }
 

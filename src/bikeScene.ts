@@ -857,6 +857,38 @@ export function createBikeScene(): BikeController {
   let wheelAngle = 0;
   let rideAero = 90;
   let roadGroup: THREE.Group | null = null;
+  let rideWeather: 'sunny' | 'dusk' | 'rain' = 'sunny';
+
+  const RIDE_WEATHER_PRESETS: Record<
+    'sunny' | 'dusk' | 'rain',
+    {
+      bg: number;
+      fogNear: number;
+      fogFar: number;
+      hemi: number;
+      keyColor: number;
+      key: number;
+      fill: number;
+      rim: number;
+      wind: number;
+    }
+  > = {
+    sunny: { bg: 0xa8c4d6, fogNear: 10, fogFar: 42, hemi: 0.9, keyColor: 0xffffff, key: 2.2, fill: 0.5, rim: 0.2, wind: 2.1 },
+    dusk: { bg: 0x37264a, fogNear: 9, fogFar: 36, hemi: 0.55, keyColor: 0xffb36b, key: 1.7, fill: 0.3, rim: 0.5, wind: 1.4 },
+    rain: { bg: 0x5d6b74, fogNear: 7, fogFar: 26, hemi: 0.5, keyColor: 0xbcc8d6, key: 1.15, fill: 0.4, rim: 0.15, wind: 3.8 },
+  };
+
+  function applyRideWeather(): void {
+    const preset = RIDE_WEATHER_PRESETS[rideWeather];
+    scene.background = new THREE.Color(preset.bg);
+    scene.fog = new THREE.Fog(preset.bg, preset.fogNear, preset.fogFar);
+    hemi.intensity = preset.hemi;
+    key.color.setHex(preset.keyColor);
+    key.intensity = preset.key;
+    fill.intensity = preset.fill;
+    rim.intensity = preset.rim;
+    dirty = true;
+  }
   let chainringMeshes: THREE.Mesh[] = [];
   let lastTelemetry: RideTelemetry = emptyTelemetry();
   const studioCamPos = new THREE.Vector3();
@@ -1502,12 +1534,7 @@ export function createBikeScene(): BikeController {
       floor.visible = false;
       shadowCatcher.visible = false;
       contact.visible = false;
-      scene.background = new THREE.Color(0xa8c4d6);
-      scene.fog = new THREE.Fog(0xa8c4d6, 10, 42);
-      hemi.intensity = 0.9;
-      key.intensity = 2.2;
-      fill.intensity = 0.5;
-      rim.intensity = 0.2;
+      applyRideWeather();
       bike.rotation.order = 'YXZ';
       bike.rotation.set(0, Math.PI / 2, 0);
       bike.position.set(0, 0, 0);
@@ -1529,6 +1556,7 @@ export function createBikeScene(): BikeController {
       controls.target.copy(rideCamTarget);
     } else {
       if (roadGroup) roadGroup.visible = false;
+      key.color.setHex(0xffffff);
       floor.visible = true;
       shadowCatcher.visible = true;
       contact.visible = true;
@@ -1556,6 +1584,12 @@ export function createBikeScene(): BikeController {
   function setRideCamera(i: number): void {
     rideCam = ((Math.round(i) % 2) + 2) % 2;
     dirty = true;
+  }
+
+  function setRideWeather(weather: 'sunny' | 'dusk' | 'rain'): void {
+    if (rideWeather === weather) return;
+    rideWeather = weather;
+    if (rideOn) applyRideWeather();
   }
 
   function rideTick(dt: number, input: RideInput): RideTelemetry {
@@ -1621,6 +1655,10 @@ export function createBikeScene(): BikeController {
     return canvas.toDataURL('image/png');
   }
 
+  function getCanvas(): HTMLCanvasElement {
+    return canvas;
+  }
+
   function dispose(): void {
     if (disposed) return;
     disposed = true;
@@ -1682,5 +1720,5 @@ export function createBikeScene(): BikeController {
     dirty = true;
   }, 0);
 
-  return { mount, update, setViewMode, focus, setAutoRotate, resize, snapshot, dispose, setRideMode, rideTick, setRideCamera };
+  return { mount, update, setViewMode, focus, setAutoRotate, resize, snapshot, getCanvas, dispose, setRideMode, rideTick, setRideWeather, setRideCamera };
 }

@@ -653,3 +653,37 @@ h1, h2, h3, p { margin: 0; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ===== 骑行录制按钮状态 ===== */
+button[data-action="ride-record"].is-recording {
+  color: #e0342b;
+  border-color: rgba(224, 52, 43, 0.6);
+  animation: rec-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes rec-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button[data-action="ride-record"].is-recording { animation: none; }
+}
+/* ===== 车架几何对比 ===== */
+.geo-compare { margin-top: 14px; }
+.geo-compare .section-heading h3 small { font-weight: 400; font-size: 11px; color: rgba(255,255,255,.4); margin-left: 6px; }
+.geo-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.geo-table th, .geo-table td { padding: 5px 8px; text-align: right; border-bottom: 1px solid rgba(255,255,255,.07); color: rgba(255,255,255,.62); font-weight: 500; white-space: nowrap; }
+.geo-table thead th { text-align: right; color: rgba(255,255,255,.38); font-size: 10px; letter-spacing: .08em; }
+.geo-table tbody th { text-align: left; color: rgba(255,255,255,.8); }
+.geo-table tbody tr.is-current { background: rgba(224,52,43,.14); }
+.geo-table tbody tr.is-current th, .geo-table tbody tr.is-current td { color: #fff; }
+.frame-option small { display: block; margin-top: 4px; font-size: 10px; letter-spacing: .05em; color: rgba(255,255,255,.4); }
+
+/* ===== 涂装预设 ===== */
+.preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.preset-chip { display: flex; align-items: center; gap: 6px; padding: 7px 8px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; color: rgba(255,255,255,.85); font-size: 11px; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.preset-chip i { width: 12px; height: 12px; border-radius: 3px; background: var(--swatch, #fff); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); flex: none; }
+.preset-chip:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.3); }
+.preset-chip[aria-pressed="true"] { border-color: #e0342b; background: rgba(224,52,43,.16); color: #fff; }
+@media (max-width: 640px) { .preset-grid { grid-template-columns: repeat(2, 1fr); } }
