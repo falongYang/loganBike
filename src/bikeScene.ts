@@ -7,15 +7,19 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // @ts-ignore -- rounded primitives replace bare boxes on small parts.
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type {
+  AvatarConfig,
   BikeController,
   BuildState,
   FocusPart,
   PaintConfig,
+  RiderAnchor,
+  RiderAnchorName,
   RideInput,
   RideTelemetry,
   ViewMode,
 } from './types';
 import { computeSummary } from './store';
+import { makeAvatarConfig, normalizeAvatarConfig } from './avatar';
 
 type Rgb = [number, number, number];
 
@@ -1630,6 +1634,312 @@ export function createBikeScene(): BikeController {
     }
   }
 
+  /* ===== P0 程序化参数化骑手（路线 A，零外部依赖，Canvas 贴图不使用） ===== */
+
+  let riderGroup: THREE.Group | null = null;
+  let riderHeadAnchor: THREE.Object3D | null = null;
+  let riderConfig: AvatarConfig = makeAvatarConfig('logan-club');
+  interface RiderMaterials {
+    skin: THREE.MeshStandardMaterial;
+    skinDark: THREE.MeshStandardMaterial;
+    hair: THREE.MeshStandardMaterial;
+    jersey: THREE.MeshStandardMaterial;
+    jerseyAccent: THREE.MeshStandardMaterial;
+    helmet: THREE.MeshStandardMaterial;
+  }
+  let riderMaterials: RiderMaterials | null = null;
+
+  function taperTube(
+    parent: THREE.Group,
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    radiusA: number,
+    radiusB: number,
+    material: THREE.Material,
+    segments = 14,
+  ): THREE.Mesh {
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = Math.max(dir.length(), 0.001);
+    const geometry = new THREE.CylinderGeometry(radiusB, radiusA, len, segments);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(a).addScaledVector(dir, 0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    mesh.castShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  /** 两段肢体解析 IK：hip→knee→ankle（膝盖朝 +x 前方）。 */
+  function solveTwoBone(
+    hip: THREE.Vector3,
+    ankle: THREE.Vector3,
+    l1: number,
+    l2: number,
+    bendDir: THREE.Vector3,
+  ): THREE.Vector3 {
+    const delta = new THREE.Vector3().subVectors(ankle, hip);
+    const flat = new THREE.Vector3(delta.x, delta.y, 0);
+    let d = flat.length();
+    const maxReach = (l1 + l2) * 0.995;
+    if (d > maxReach) {
+      flat.multiplyScalar(maxReach / (d || 1));
+      d = maxReach;
+    }
+    const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+    const h = Math.sqrt(Math.max(0.0001, l1 * l1 - a * a));
+    const dir = flat.clone().normalize();
+    const flatBend = new THREE.Vector3(bendDir.x, bendDir.y, 0);
+    const perp = flatBend.clone().addScaledVector(dir, -flatBend.dot(dir));
+    if (perp.lengthSq() < 1e-6) perp.set(0, 1, 0);
+    perp.normalize();
+    const knee = new THREE.Vector3(
+      hip.x + dir.x * a + perp.x * h,
+      hip.y + dir.y * a + perp.y * h,
+      (hip.z + ankle.z) * 0.5,
+    );
+    return knee;
+  }
+
+  function buildRider(): void {
+    if (riderGroup) {
+      bike.remove(riderGroup);
+      disposeGroup(riderGroup);
+      if (riderMaterials) {
+        riderMaterials.skin.dispose();
+        riderMaterials.skinDark.dispose();
+        riderMaterials.hair.dispose();
+        riderMaterials.jersey.dispose();
+        riderMaterials.jerseyAccent.dispose();
+        riderMaterials.helmet.dispose();
+      }
+      riderGroup = null;
+      riderHeadAnchor = null;
+      riderMaterials = null;
+    }
+
+    const config = riderConfig;
+    const group = new THREE.Group();
+    const materials: RiderMaterials = {
+      skin: new THREE.MeshStandardMaterial({ color: config.head.skinTone, roughness: 0.68 }),
+      skinDark: new THREE.MeshStandardMaterial({ color: new THREE.Color(config.head.skinTone).multiplyScalar(0.82), roughness: 0.7 }),
+      hair: new THREE.MeshStandardMaterial({ color: config.head.hairColor, roughness: 0.85 }),
+      jersey: new THREE.MeshStandardMaterial({ color: '#e9e7e2', roughness: 0.8 }),
+      jerseyAccent: new THREE.MeshStandardMaterial({ color: '#c8102e', roughness: 0.8 }),
+      helmet: new THREE.MeshStandardMaterial({ color: '#d0d3d6', roughness: 0.4, metalness: 0.15 }),
+    };
+    riderMaterials = materials;
+
+    const s = config.body.heightCm / 175;
+    const legRatio = config.body.legRatio;
+    const armRatio = config.body.armRatio;
+    const slim = config.body.bodyShape.slim;
+    const athletic = config.body.bodyShape.athletic;
+    const sturdy = config.body.bodyShape.sturdy;
+    const chestR = THREE.MathUtils.clamp(0.135 + (athletic * 0.6 + sturdy * 0.4) * 0.0009, 0.12, 0.21);
+    const waistR = THREE.MathUtils.clamp(0.125 + sturdy * 0.0007 - slim * 0.0004, 0.1, 0.18);
+    const headR = 0.115 * s;
+
+    // 固定接触锚点（与车架几何一致）：臀在座垫、手在弯把上沿、脚在踏板。
+    const frame = frameSpec(currentState.frameId);
+    const hip = new THREE.Vector3(frame.seatX - 0.02, 1.5, 0);
+    const shoulder = hip.clone().add(new THREE.Vector3(0.45 * s, 0.13 * s, 0));
+    const pedalAngleA = -0.6;
+    const foot1 = new THREE.Vector3(
+      BB.x + Math.cos(pedalAngleA) * 0.17,
+      BB.y + Math.sin(pedalAngleA) * 0.17,
+      0.18,
+    );
+    const foot2 = new THREE.Vector3(
+      BB.x + Math.cos(Math.PI - pedalAngleA) * 0.17,
+      BB.y + Math.sin(Math.PI - pedalAngleA) * 0.17,
+      -0.18,
+    );
+    const handTarget = new THREE.Vector3(frame.headX + 0.08, 1.35, 0);
+
+    // 躯干（骑行服主色）+ 髋部（骑行裤）。
+    taperTube(group, hip, shoulder, waistR, chestR, materials.jersey, 16);
+    taperTube(group, hip.clone().add(new THREE.Vector3(0, 0.02, 0)), hip.clone().add(new THREE.Vector3(0.1, -0.06, 0)), waistR * 1.06, waistR, materials.jersey, 14);
+
+    // 腿：髋→膝（裤）→踝（肤）→锁鞋，双脚贴合两侧踏板。
+    const thigh = 0.66 * s * legRatio;
+    const shin = 0.6 * s * legRatio;
+    for (const side of [1, -1] as const) {
+      const hipJoint = new THREE.Vector3(hip.x + 0.02, hip.y - 0.04, side * (waistR * 0.55));
+      const ankleTarget = side === 1 ? foot1 : foot2;
+      const knee = solveTwoBone(hipJoint, ankleTarget, thigh, shin, new THREE.Vector3(1, 0, 0));
+      const ankle = hipJoint.clone().add(
+        new THREE.Vector3().subVectors(ankleTarget, hipJoint).setLength(Math.min(ankleTarget.distanceTo(hipJoint), (thigh + shin) * 0.995)),
+      );
+      taperTube(group, hipJoint, knee, waistR * 0.5, chestR * 0.42, materials.jersey, 12);
+      taperTube(group, knee, ankle, chestR * 0.4, 0.035, materials.skin, 12);
+      const shoeColor = config.gear.shoes === 'road' ? '#e8e8ea' : config.gear.shoes === 'mtb' ? '#2a2a2e' : '#8a8f96';
+      const shoe = new THREE.Mesh(new RoundedBoxGeometry(0.17 * s, 0.06, 0.075, 2, 0.02), new THREE.MeshStandardMaterial({ color: shoeColor, roughness: 0.5 }));
+      shoe.position.set(ankle.x + 0.035 * s, ankle.y + 0.012, ankle.z);
+      shoe.castShadow = true;
+      group.add(shoe);
+    }
+
+    // 臂：肩→肘（袖）→腕（肤）→手（手套）。
+    const upper = 0.35 * s * armRatio;
+    const fore = 0.33 * s * armRatio;
+    for (const side of [1, -1] as const) {
+      const shoulderJoint = new THREE.Vector3(shoulder.x, shoulder.y + 0.01, side * chestR * 0.72);
+      const wristTarget = handTarget.clone().setZ(side * 0.19);
+      const wristDist = wristTarget.distanceTo(shoulderJoint);
+      const reach = (upper + fore) * 0.995;
+      const wrist = wristDist > reach
+        ? shoulderJoint.clone().add(new THREE.Vector3().subVectors(wristTarget, shoulderJoint).setLength(reach))
+        : wristTarget;
+      const elbow = solveTwoBone(shoulderJoint, wrist, upper, fore, new THREE.Vector3(0, -1, 0));
+      taperTube(group, shoulderJoint, elbow, chestR * 0.55, 0.042, materials.jersey, 12);
+      taperTube(group, elbow, wrist, 0.042, 0.03, materials.skin, 12);
+      if (config.gear.gloves === 'full') {
+        taperTube(group, wrist.clone().add(new THREE.Vector3(-0.06, 0.02, 0)), wrist, 0.034, 0.036, materials.jerseyAccent, 10);
+      }
+      const handMat = config.gear.gloves === 'none' ? materials.skin : materials.jerseyAccent;
+      const hand = new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.045, 0.06, 2, 0.015), handMat);
+      hand.position.set(wrist.x + 0.035, wrist.y - 0.005, wrist.z);
+      hand.castShadow = true;
+      group.add(hand);
+    }
+
+    // 头部：颈 + 头球（脸型控制缩放）+ 五官 + 发型 + 头盔。
+    const neckBase = shoulder.clone().add(new THREE.Vector3(0.04, 0.04, 0));
+    const headCenter = shoulder.clone().add(new THREE.Vector3(0.15 * s, 0.21 * s, 0));
+    taperTube(group, neckBase, headCenter.clone().add(new THREE.Vector3(-headR * 0.4, -headR * 0.5, 0)), chestR * 0.4, 0.045, materials.skin, 12);
+    const faceScale: Record<string, [number, number, number]> = {
+      oval: [1, 1.15, 0.95],
+      round: [1, 1, 1],
+      square: [1.02, 1, 1.02],
+      heart: [0.98, 1.1, 0.9],
+      long: [0.9, 1.22, 0.9],
+      diamond: [0.95, 1.12, 0.92],
+    };
+    const fs = faceScale[config.head.faceShape] ?? faceScale.oval;
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(headR, 18, 14), materials.skin);
+    headMesh.position.copy(headCenter);
+    headMesh.scale.set(fs[0], fs[1], fs[2]);
+    headMesh.castShadow = true;
+    group.add(headMesh);
+
+    const eyeR = 0.0105 * (config.head.eyes.size / 100);
+    const eyeZ = 0.034 + config.head.eyes.spacing * 0.0005;
+    const eyeMat = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.3 });
+    for (const side of [1, -1] as const) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 8, 6), eyeMat);
+      eye.position.set(headCenter.x + headR * 0.82 * fs[0], headCenter.y + 0.015 * fs[1], headCenter.z + side * eyeZ * fs[2]);
+      group.add(eye);
+      const browW = 0.052;
+      const browH = 0.006 + config.head.brow.thickness * 0.00006;
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.014, browH, browW), materials.hair);
+      brow.position.set(
+        headCenter.x + headR * 0.88 * fs[0],
+        headCenter.y + 0.015 + 0.032 + config.head.brow.height * 0.0006,
+        headCenter.z + side * eyeZ * fs[2],
+      );
+      brow.rotation.x = -config.head.brow.angle * 0.35 * side;
+      group.add(brow);
+    }
+    const nose = new THREE.Mesh(
+      new THREE.BoxGeometry(0.028, 0.05 * (config.head.nose.length / 50), 0.03 * (config.head.nose.width / 50)),
+      materials.skinDark,
+    );
+    nose.position.set(headCenter.x + headR * 0.94 * fs[0], headCenter.y - 0.012 * fs[1], headCenter.z);
+    group.add(nose);
+    const mouth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.012, 0.009, 0.05 * (config.head.mouth.width / 50)),
+      new THREE.MeshStandardMaterial({ color: '#7a3b30', roughness: 0.6 }),
+    );
+    mouth.position.set(headCenter.x + headR * 0.9 * fs[0], headCenter.y - 0.058 * fs[1], headCenter.z);
+    mouth.rotation.x = -config.head.mouth.curve * 0.15;
+    group.add(mouth);
+
+    // 发型（头盔 none 或 helmets 边缘露发）。
+    const hairStyle = config.head.hairStyle;
+    const showHair = hairStyle !== 'helmet-hidden';
+    if (showHair) {
+      const capTheta = hairStyle === 'buzz' ? 1.35 : hairStyle === 'bob' ? 1.9 : 1.5;
+      const capScale = hairStyle === 'buzz' ? 1.04 : hairStyle === 'bob' ? 1.14 : 1.09;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(headR * capScale, 16, 10, 0, Math.PI * 2, 0, capTheta), materials.hair);
+      cap.position.copy(headCenter);
+      cap.scale.set(fs[0], fs[1], fs[2]);
+      cap.castShadow = true;
+      group.add(cap);
+      if (hairStyle === 'quiff') {
+        const quiff = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.1), materials.hair);
+        quiff.position.set(headCenter.x + headR * 0.5, headCenter.y + headR * fs[1] * 0.85, headCenter.z);
+        quiff.rotation.z = 0.3;
+        group.add(quiff);
+      } else if (hairStyle === 'ponytail') {
+        taperTube(group, headCenter.clone().add(new THREE.Vector3(-headR * 0.8, headR * 0.3, 0)), headCenter.clone().add(new THREE.Vector3(-headR * 1.6, -headR * 1.6, 0)), 0.05, 0.02, materials.hair, 8);
+      } else if (hairStyle === 'bun') {
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.4, 10, 8), materials.hair);
+        bun.position.set(headCenter.x - headR * 0.95, headCenter.y + headR * 0.45, headCenter.z);
+        group.add(bun);
+      } else if (hairStyle === 'curly') {
+        for (let i = 0; i < 6; i += 1) {
+          const a = (i / 6) * Math.PI * 2;
+          const curl = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.3, 8, 6), materials.hair);
+          curl.position.set(
+            headCenter.x + Math.cos(a) * headR * 0.75 * fs[0],
+            headCenter.y + headR * fs[1] * 0.72,
+            headCenter.z + Math.sin(a) * headR * 0.75 * fs[2],
+          );
+          group.add(curl);
+        }
+      }
+    }
+
+    // 头盔款式（none = 不戴）。
+    if (config.gear.helmet !== 'none') {
+      const helmetR = headR * 1.14;
+      const helmetGeo = new THREE.SphereGeometry(helmetR, 16, 12, 0, Math.PI * 2, 0, 1.45);
+      const helmet = new THREE.Mesh(helmetGeo, materials.helmet);
+      helmet.position.copy(headCenter);
+      helmet.scale.set(fs[0], fs[1], fs[2]);
+      helmet.castShadow = true;
+      group.add(helmet);
+      if (config.gear.helmet === 'aero') {
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(helmetR * 0.5, 12, 8), materials.helmet);
+        tail.position.set(headCenter.x - helmetR * 1.1, headCenter.y + helmetR * 0.25, headCenter.z);
+        tail.scale.set(1.9, 0.75, 0.8);
+        group.add(tail);
+      }
+      if (config.gear.helmet === 'mtb' || config.gear.helmet === 'road') {
+        const peak = new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.014, 0.14, 2, 0.006), materials.helmet);
+        peak.position.set(headCenter.x + helmetR * fs[0] * 0.95, headCenter.y + helmetR * fs[1] * 0.42, headCenter.z);
+        peak.rotation.z = 0.12;
+        group.add(peak);
+      }
+      // 涂装联动装饰条（骑行服 usePaintLink 时取 accent 色）。
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(helmetR * 1.4, 0.018, 0.02), materials.jerseyAccent);
+      stripe.position.set(headCenter.x, headCenter.y + helmetR * fs[1] * 0.92, headCenter.z);
+      group.add(stripe);
+    }
+
+    // 头部锚点（供视角/照片生成等 P1 消费）。
+    const headAnchor = new THREE.Object3D();
+    headAnchor.position.copy(headCenter);
+    headAnchor.name = 'rider-head-anchor';
+    group.add(headAnchor);
+    riderHeadAnchor = headAnchor;
+
+    riderGroup = group;
+    group.visible = rideOn;
+    bike.add(group);
+    dirty = true;
+  }
+
+  function setRiderAvatar(config?: AvatarConfig | null): void {
+    riderConfig = config ? normalizeAvatarConfig(config) : makeAvatarConfig('logan-club');
+    buildRider();
+  }
+
+  function getRiderAnchor(name: RiderAnchorName): RiderAnchor | null {
+    if (name !== 'head' || !riderHeadAnchor) return null;
+    return riderHeadAnchor as unknown as RiderAnchor;
+  }
+
   function applyPaint(paintConfig: PaintConfig): void {
     drawPaint(paint.context, paint.canvas, paintConfig);
     paint.texture.needsUpdate = true;
@@ -1656,6 +1966,11 @@ export function createBikeScene(): BikeController {
     }
     lastPaintMaterial = paintConfig.material;
     lastPaintFinish = paintConfig.finish;
+    // 骑手骑行服联动当前涂装（规格 A-3：jersey.usePaintLink）。
+    if (riderMaterials && riderConfig.gear.jersey.usePaintLink) {
+      riderMaterials.jersey.color.set(normalizeHex(paintConfig.primary, '#e9e7e2'));
+      riderMaterials.jerseyAccent.color.set(normalizeHex(paintConfig.accent, '#c8102e'));
+    }
   }
 
   function rebuildIfNeeded(state: BuildState): void {
@@ -1976,6 +2291,8 @@ export function createBikeScene(): BikeController {
       studioCamPos.copy(camera.position);
       studioCamTarget.copy(controls.target);
       if (roadGroup) roadGroup.visible = true;
+      if (!riderGroup) buildRider();
+      else riderGroup.visible = true;
       floor.visible = false;
       shadowCatcher.visible = false;
       contact.visible = false;
@@ -2007,6 +2324,7 @@ export function createBikeScene(): BikeController {
       controls.target.copy(rideCamTarget);
     } else {
       if (roadGroup) roadGroup.visible = false;
+      if (riderGroup) riderGroup.visible = false;
       key.color.setHex(0xffffff);
       floor.visible = true;
       shadowCatcher.visible = true;
@@ -2189,5 +2507,5 @@ export function createBikeScene(): BikeController {
     dirty = true;
   }, 0);
 
-  return { mount, update, setViewMode, focus, setAutoRotate, resize, snapshot, getCanvas, dispose, setRideMode, rideTick, setRideWeather, setRideCamera };
+  return { mount, update, setViewMode, focus, setAutoRotate, resize, snapshot, getCanvas, dispose, setRideMode, rideTick, setRideWeather, setRideCamera, setRiderAvatar, getRiderAnchor };
 }

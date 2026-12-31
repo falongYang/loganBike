@@ -1,4 +1,4 @@
-export type AppView = 'workshop' | 'paint' | 'fitting' | 'hud';
+export type AppView = 'workshop' | 'paint' | 'fitting' | 'hud' | 'avatar';
 export type Axle = 'front' | 'rear';
 export type FocusPart = 'frame' | 'frontWheel' | 'rearWheel' | 'drivetrain' | 'cockpit';
 export type ViewMode = 'full' | 'detail' | 'exploded';
@@ -157,6 +157,84 @@ export interface BikeController {
   rideTick(dt: number, input: RideInput): RideTelemetry;
   setRideWeather?(weather: RideWeather): void;
   setRideCamera?(i: number): void;
+  setRiderAvatar?(config: AvatarConfig): void;
+  getRiderAnchor?(name: RiderAnchorName): RiderAnchor | null;
 }
 
 export type BikeControllerFactory = () => BikeController;
+
+/* ===== 角色形象系统 P0 追加类型（只增不改） ===== */
+
+export type FaceShape = 'oval' | 'round' | 'square' | 'heart' | 'long' | 'diamond';
+
+export type HairStyle =
+  | 'buzz'
+  | 'short'
+  | 'quiff'
+  | 'ponytail'
+  | 'bun'
+  | 'bob'
+  | 'curly'
+  | 'helmet-hidden';
+
+export type HelmetStyle = 'none' | 'aero' | 'road' | 'mtb' | 'classic';
+export type JerseyStyle = 'club' | 'race' | 'thermal';
+export type GloveStyle = 'none' | 'short' | 'full';
+export type ShoeStyle = 'road' | 'mtb' | 'casual';
+
+export interface BodyParams {
+  heightCm: number;
+  weightIndex: number;
+  bodyShape: { slim: number; athletic: number; sturdy: number };
+  armRatio: number;
+  legRatio: number;
+}
+
+export interface HeadParams {
+  faceShape: FaceShape;
+  hairStyle: HairStyle;
+  hairColor: string;
+  skinTone: string;
+  brow: { thickness: number; angle: number; height: number };
+  eyes: { size: number; spacing: number; lidFold: number };
+  nose: { width: number; length: number };
+  mouth: { width: number; curve: number };
+}
+
+export interface JerseyParams {
+  style: JerseyStyle;
+  usePaintLink: boolean;
+  primaryOverride?: string;
+  secondaryOverride?: string;
+  accentOverride?: string;
+}
+
+export interface GearParams {
+  helmet: HelmetStyle;
+  jersey: JerseyParams;
+  gloves: GloveStyle;
+  shoes: ShoeStyle;
+}
+
+export interface AvatarConfig {
+  version: 1;
+  name: string;
+  body: BodyParams;
+  head: HeadParams;
+  gear: GearParams;
+}
+
+export interface AvatarRecord extends AvatarConfig {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  isDefault: boolean;
+}
+
+export type RiderAnchorName = 'head';
+
+/** 骑手锚点：THREE.Object3D 结构兼容（getWorldPosition 写入 {x,y,z}）。 */
+export interface RiderAnchor {
+  getWorldPosition(target: { x: number; y: number; z: number }): void;
+  readonly uuid: string;
+}

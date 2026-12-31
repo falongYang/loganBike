@@ -1,6 +1,8 @@
-import type { BuildState, PaintConfig } from './types';
+import type { AvatarConfig, BuildState, PaintConfig } from './types';
+import { decodeAvatarConfig, encodeAvatarConfig } from './avatar';
 
 export const SHARE_HASH_PREFIX = '#b=';
+export const SHARE_AVATAR_SEGMENT_PREFIX = '&a=';
 
 function normalizeHex(value: string): string | null {
   const trimmed = value.trim();
@@ -96,4 +98,36 @@ function normalizeSharedPaint(raw: unknown): PaintConfig | null {
     angle1,
     angle2
   };
+}
+
+/* ===== 双段分享链接：#b=<bike>&a=<avatar>（a 段非法不影响 b 段载入） ===== */
+
+export interface ParsedShareHash {
+  bike: BuildState | null;
+  avatar: AvatarConfig | null;
+  /** a 段是否存在于链接中（存在但解码失败时 avatar 为 null）。 */
+  hasAvatarSegment: boolean;
+}
+
+/** 构建完整分享 hash：avatar 为 null/undefined 时只输出 #b= 段。 */
+export function buildShareHash(state: BuildState, avatar?: AvatarConfig | null): string {
+  const bikeToken = encodeBuildState(state);
+  if (!avatar) return `${SHARE_HASH_PREFIX}${bikeToken}`;
+  return `${SHARE_HASH_PREFIX}${bikeToken}${SHARE_AVATAR_SEGMENT_PREFIX}${encodeAvatarConfig(avatar)}`;
+}
+
+/** 解析分享 hash，b 段与 a 段独立解码；a 段非法返回 avatar=null 且不影响 bike。 */
+export function parseShareHash(hash: string): ParsedShareHash {
+  const result: ParsedShareHash = { bike: null, avatar: null, hasAvatarSegment: false };
+  if (typeof hash !== 'string') return result;
+  const body = hash.startsWith('#') ? hash.slice(1) : hash;
+  for (const segment of body.split('&')) {
+    if (segment.startsWith('b=')) {
+      result.bike = decodeBuildState(segment.slice(2));
+    } else if (segment.startsWith('a=')) {
+      result.hasAvatarSegment = true;
+      result.avatar = decodeAvatarConfig(segment.slice(2));
+    }
+  }
+  return result;
 }

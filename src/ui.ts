@@ -1,9 +1,27 @@
-import { decodeBuildState, encodeBuildState, SHARE_HASH_PREFIX } from './share';
+import { buildShareHash, parseShareHash, SHARE_HASH_PREFIX } from './share';
 import { FRAMES as frames, GROUPSETS as groupsets, PAINT_COLORS, PAINT_PRESETS, WHEELSETS as wheels } from './catalog';
+import {
+  AVATAR_LIMIT,
+  AVATAR_NAME_MAX,
+  createAvatarStore,
+  encodeAvatarConfig,
+  FACE_SHAPES,
+  GLOVE_STYLES,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  HELMET_STYLES,
+  JERSEY_STYLES,
+  makeAvatarConfig,
+  normalizeAvatarHex,
+  SHOE_STYLES,
+  SKIN_TONES,
+} from './avatar';
 import type {
   AppView,
   AttributeKey,
   Attributes,
+  AvatarConfig,
+  AvatarRecord,
   Axle,
   BikeController,
   BikeStore,
@@ -240,6 +258,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         <button type="button" role="tab" data-view="paint" aria-selected="false"><span>02</span>涂装工坊</button>
         <button type="button" role="tab" data-view="fitting" aria-selected="false"><span>03</span>赛道内改装</button>
         <button type="button" role="tab" data-view="hud" aria-selected="false"><span>04</span>骑行 HUD</button>
+        <button type="button" role="tab" data-view="avatar" aria-selected="false"><span>05</span>角色管理</button>
       </nav>
     </header>
 
@@ -570,6 +589,92 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
                 <button type="button" class="secondary-action" data-action="ride-record" aria-pressed="false">● 录制骑行</button>
                 <button type="button" class="secondary-action" data-action="return-workshop">返回装车</button>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="app-page avatar-page" data-page="avatar" aria-label="角色管理" hidden>
+        <div class="avatar-layout instrument-frame">
+          <aside class="avatar-side">
+            <div class="panel-title">
+              <div><span class="eyebrow">RIDER GARAGE</span><h2>角色管理</h2></div>
+              <span class="avatar-count" data-avatar-count>0 / 8 个形象</span>
+            </div>
+            <section class="control-section avatar-list-section">
+              <div class="section-heading"><h3>形象列表</h3><span>本地持久化</span></div>
+              <div class="avatar-list" data-avatar-list></div>
+              <button type="button" class="secondary-action" data-action="avatar-create">＋ 新建形象</button>
+              <button type="button" class="secondary-action" data-action="avatar-photo" disabled title="照片生成将在 P1 提供">照片生成（开发中）</button>
+            </section>
+          </aside>
+          <div class="avatar-editor">
+            <div class="avatar-editor-head">
+              <span class="eyebrow">AVATAR STUDIO</span>
+              <input class="avatar-name-input" data-avatar-name type="text" maxlength="24" placeholder="形象名称" aria-label="形象名称">
+            </div>
+            <div class="avatar-scroll">
+              <section class="control-section">
+                <div class="section-heading"><h3>身材</h3><span>BODY</span></div>
+                <div class="range-section">
+                  <label class="range-control"><span>身高<output>175cm</output></span><input type="range" data-avatar-range="body.heightCm" min="150" max="200" step="1" data-avatar-unit="cm"></label>
+                  <label class="range-control"><span>体型指数<output>50</output></span><input type="range" data-avatar-range="body.weightIndex" min="0" max="100" step="1"></label>
+                  <label class="range-control"><span>纤细感<output>30</output></span><input type="range" data-avatar-range="body.bodyShape.slim" min="0" max="100" step="1"></label>
+                  <label class="range-control"><span>运动感<output>50</output></span><input type="range" data-avatar-range="body.bodyShape.athletic" min="0" max="100" step="1"></label>
+                  <label class="range-control"><span>壮硕感<output>20</output></span><input type="range" data-avatar-range="body.bodyShape.sturdy" min="0" max="100" step="1"></label>
+                  <label class="range-control"><span>臂长比例<output>1.00×</output></span><input type="range" data-avatar-range="body.armRatio" min="90" max="110" step="1" data-avatar-scale="0.01" data-avatar-unit="×"></label>
+                  <label class="range-control"><span>腿长比例<output>1.00×</output></span><input type="range" data-avatar-range="body.legRatio" min="90" max="110" step="1" data-avatar-scale="0.01" data-avatar-unit="×"></label>
+                </div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>脸型</h3><span>FACE</span></div>
+                <div class="option-grid three-columns" data-avatar-enums="head.faceShape"></div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>发型</h3><span>HAIR STYLE</span></div>
+                <div class="option-grid four-columns" data-avatar-enums="head.hairStyle"></div>
+                <div class="swatch-grid" data-avatar-swatches="head.hairColor"></div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>肤色</h3><span>SKIN TONE</span></div>
+                <div class="swatch-grid" data-avatar-swatches="head.skinTone"></div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>头盔</h3><span>HELMET</span></div>
+                <div class="option-grid three-columns" data-avatar-enums="gear.helmet"></div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>骑行服</h3><span>JERSEY</span></div>
+                <div class="option-grid three-columns" data-avatar-enums="gear.jersey.style"></div>
+                <label class="avatar-check"><input type="checkbox" data-avatar-flag="gear.jersey.usePaintLink"> <span>联动当前涂装主色 / 副色</span></label>
+                <div class="avatar-overrides" data-avatar-overrides>
+                  <label><span>上衣主色覆盖</span><input class="hex-input" data-avatar-hex="gear.jersey.primaryOverride" placeholder="#E9E7E2" maxlength="7"></label>
+                  <label><span>副色覆盖</span><input class="hex-input" data-avatar-hex="gear.jersey.secondaryOverride" placeholder="#C8A96A" maxlength="7"></label>
+                </div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>手套</h3><span>GLOVES</span></div>
+                <div class="option-grid three-columns" data-avatar-enums="gear.gloves"></div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>锁鞋</h3><span>SHOES</span></div>
+                <div class="option-grid three-columns" data-avatar-enums="gear.shoes"></div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>五官微调</h3><span>FEATURES</span></div>
+                <div class="range-section">
+                  <label class="range-control"><span>眉粗细<output>50</output></span><input type="range" data-avatar-range="head.brow.thickness" min="0" max="100" step="1"></label>
+                  <label class="range-control"><span>眉角度<output>0°</output></span><input type="range" data-avatar-range="head.brow.angle" min="-30" max="30" step="1" data-avatar-unit="°"></label>
+                  <label class="range-control"><span>眉高度<output>0</output></span><input type="range" data-avatar-range="head.brow.height" min="-10" max="10" step="1"></label>
+                  <label class="range-control"><span>眼睛大小<output>100%</output></span><input type="range" data-avatar-range="head.eyes.size" min="60" max="140" step="1" data-avatar-unit="%"></label>
+                  <label class="range-control"><span>眼距<output>0</output></span><input type="range" data-avatar-range="head.eyes.spacing" min="-15" max="15" step="1"></label>
+                  <label class="range-control"><span>双眼皮<output>50%</output></span><input type="range" data-avatar-range="head.eyes.lidFold" min="0" max="100" step="1" data-avatar-unit="%"></label>
+                  <label class="range-control"><span>鼻宽<output>50</output></span><input type="range" data-avatar-range="head.nose.width" min="0" max="100" step="1"></label>
+                  <label class="range-control"><span>鼻长<output>50</output></span><input type="range" data-avatar-range="head.nose.length" min="0" max="100" step="1"></label>
+                  <label class="range-control"><span>嘴宽<output>50</output></span><input type="range" data-avatar-range="head.mouth.width" min="0" max="100" step="1"></label>
+                  <label class="range-control"><span>嘴角<output>0°</output></span><input type="range" data-avatar-range="head.mouth.curve" min="-30" max="30" step="1" data-avatar-unit="°"></label>
+                </div>
+              </section>
+              <button type="button" class="primary-action" data-action="avatar-apply">应用当前形象到骑手</button>
             </div>
           </div>
         </div>
@@ -933,8 +1038,168 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     showToast('已取消试装，恢复进入本页时的配置', 'info');
   }
 
+  /* ===== 角色 P0：形象库 + 编辑面板（规格 5.1/5.2） ===== */
+  const avatarStore = createAvatarStore();
+  let avatarEditId: string | null = avatarStore.getActiveAvatarId();
+
+  const AVATAR_ENUM_OPTIONS: Record<string, { values: readonly string[]; labels: Record<string, string> }> = {
+    'head.faceShape': {
+      values: FACE_SHAPES,
+      labels: { oval: '鹅蛋', round: '圆脸', square: '方脸', heart: '心形', long: '长脸', diamond: '菱形' },
+    },
+    'head.hairStyle': {
+      values: HAIR_STYLES,
+      labels: { buzz: '寸头', short: '短发', quiff: '背头', ponytail: '马尾', bun: '丸子', bob: '波波头', curly: '卷发', 'helmet-hidden': '头盔内' },
+    },
+    'gear.helmet': {
+      values: HELMET_STYLES,
+      labels: { none: '不戴头盔', aero: '气动盔', road: '公路盔', mtb: '山地盔', classic: '复古盔' },
+    },
+    'gear.jersey.style': {
+      values: JERSEY_STYLES,
+      labels: { club: 'club 版', race: '竞赛版', thermal: '保暖版' },
+    },
+    'gear.gloves': {
+      values: GLOVE_STYLES,
+      labels: { none: '不戴手套', short: '半指手套', full: '全指手套' },
+    },
+    'gear.shoes': {
+      values: SHOE_STYLES,
+      labels: { road: '公路锁鞋', mtb: '山地锁鞋', casual: '通勤鞋' },
+    },
+  };
+
+  function getAvatarValue(record: AvatarRecord, path: string): string | number | boolean | undefined {
+    let node: unknown = record;
+    for (const key of path.split('.')) {
+      if (!node || typeof node !== 'object') return undefined;
+      node = (node as Record<string, unknown>)[key];
+    }
+    return node as string | number | boolean | undefined;
+  }
+
+  function setAvatarValue(path: string, value: string | number | boolean): void {
+    if (!avatarEditId) return;
+    const record = avatarStore.getAvatars().find((item) => item.id === avatarEditId);
+    if (!record) return;
+    const next = JSON.parse(JSON.stringify({
+      name: record.name,
+      body: record.body,
+      head: record.head,
+      gear: record.gear,
+    })) as AvatarConfig;
+    const keys = path.split('.');
+    let node = next as unknown as Record<string, unknown>;
+    for (let i = 0; i < keys.length - 1; i += 1) node = node[keys[i]] as Record<string, unknown>;
+    node[keys[keys.length - 1]] = value;
+    avatarStore.updateAvatar(avatarEditId, next);
+  }
+
+  function renderAvatarRange(input: HTMLInputElement): void {
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const span = max - min || 1;
+    const fill = ((Number(input.value) - min) / span) * 100;
+    input.style.setProperty('--lb-fill', `${Math.max(0, Math.min(100, fill))}%`);
+    const output = input.closest('.range-control')?.querySelector('output');
+    if (output) {
+      const scale = Number(input.dataset.avatarScale ?? '1') || 1;
+      const value = Number(input.value) * scale;
+      const unit = input.dataset.avatarUnit ?? '';
+      output.textContent = unit ? `${Number.isInteger(value) ? value : value.toFixed(2)}${unit}` : String(Math.round(value * 100) / 100);
+    }
+  }
+
+  function renderAvatarPanel(): void {
+    const avatars = avatarStore.getAvatars();
+    if (!avatarEditId || !avatars.some((item) => item.id === avatarEditId)) {
+      avatarEditId = avatarStore.getActiveAvatarId() ?? avatars[0]?.id ?? null;
+    }
+    setText('[data-avatar-count]', `${avatars.length} / ${AVATAR_LIMIT} 个形象`);
+    const helmetLabels = AVATAR_ENUM_OPTIONS['gear.helmet'].labels;
+    query<HTMLElement>('[data-avatar-list]').innerHTML = avatars.map((item) => `
+      <div class="avatar-row${item.id === avatarEditId ? ' is-selected' : ''}">
+        <div class="avatar-row-main">
+          <strong>${escapeHtml(item.name)}${item.isDefault ? '<em class="avatar-badge">默认</em>' : ''}</strong>
+          <small>身高 ${Math.round(item.body.heightCm)}cm · ${escapeHtml(helmetLabels[item.gear.helmet] ?? item.gear.helmet)}</small>
+        </div>
+        <div class="avatar-row-actions">
+          <button type="button" class="text-button" data-action="avatar-load" data-avatar-id="${escapeHtml(item.id)}">载入</button>
+          <button type="button" class="text-button" data-action="avatar-rename" data-avatar-id="${escapeHtml(item.id)}">重命名</button>
+          ${item.isDefault ? '' : `<button type="button" class="text-button avatar-danger" data-action="avatar-delete" data-avatar-id="${escapeHtml(item.id)}">删除</button>`}
+        </div>
+      </div>
+    `).join('');
+    const record = avatars.find((item) => item.id === avatarEditId);
+    if (!record) return;
+    const nameInput = query<HTMLInputElement>('[data-avatar-name]');
+    if (nameInput.value !== record.name) nameInput.value = record.name;
+    root.querySelectorAll<HTMLElement>('[data-avatar-enums]').forEach((group) => {
+      const key = group.dataset.avatarEnums ?? '';
+      const option = AVATAR_ENUM_OPTIONS[key];
+      if (!option) return;
+      const value = getAvatarValue(record, key);
+      group.innerHTML = option.values.map((id) => `
+        <button type="button" data-avatar-enum="${key}" data-avatar-value="${escapeHtml(id)}" class="${id === value ? 'is-selected' : ''}" aria-pressed="${id === value}">${escapeHtml(option.labels[id] ?? id)}</button>
+      `).join('');
+    });
+    root.querySelectorAll<HTMLElement>('[data-avatar-swatches]').forEach((group) => {
+      const path = group.dataset.avatarSwatches ?? '';
+      const palette = path === 'head.skinTone' ? SKIN_TONES : HAIR_COLORS;
+      const value = getAvatarValue(record, path);
+      group.innerHTML = palette.map((hex) => `
+        <button type="button" class="color-swatch${hex === value ? ' is-selected' : ''}" style="--swatch:${hex}" data-avatar-color="${path}" data-avatar-hex-value="${hex}" aria-label="${hex}" aria-pressed="${hex === value}"></button>
+      `).join('');
+    });
+    root.querySelectorAll<HTMLInputElement>('[data-avatar-range]').forEach((input) => {
+      const path = input.dataset.avatarRange ?? '';
+      const scale = Number(input.dataset.avatarScale ?? '1') || 1;
+      const raw = Number(getAvatarValue(record, path) ?? 0) / scale;
+      input.value = String(Math.round(raw * 100) / 100);
+      renderAvatarRange(input);
+    });
+    const primaryInput = root.querySelector<HTMLInputElement>('[data-avatar-hex="gear.jersey.primaryOverride"]');
+    const secondaryInput = root.querySelector<HTMLInputElement>('[data-avatar-hex="gear.jersey.secondaryOverride"]');
+    if (primaryInput) primaryInput.value = (record.gear.jersey.primaryOverride ?? '').toUpperCase();
+    if (secondaryInput) secondaryInput.value = (record.gear.jersey.secondaryOverride ?? '').toUpperCase();
+    root.querySelector<HTMLElement>('[data-avatar-overrides]')?.classList.toggle('is-disabled', record.gear.jersey.usePaintLink === true);
+  }
+
+  function loadAvatar(id: string): void {
+    const record = avatarStore.getAvatars().find((item) => item.id === id);
+    if (!record) return;
+    avatarEditId = id;
+    avatarStore.setActiveAvatar(id);
+    bike.setRiderAvatar?.(record);
+    renderAvatarPanel();
+    showToast(`已载入形象「${record.name}」，骑手已换装`, 'success');
+  }
+
+  function renameAvatar(id: string): void {
+    const record = avatarStore.getAvatars().find((item) => item.id === id);
+    if (!record) return;
+    const name = window.prompt('新的形象名称（最多 24 字）', record.name)?.trim().slice(0, AVATAR_NAME_MAX);
+    if (!name || name === record.name) return;
+    avatarStore.updateAvatar(id, { name });
+    renderAvatarPanel();
+    showToast(`形象已重命名为「${name}」`, 'success');
+  }
+
+  function deleteAvatar(id: string): void {
+    const record = avatarStore.getAvatars().find((item) => item.id === id);
+    if (!record) return;
+    if (!avatarStore.deleteAvatar(id)) {
+      showToast('默认形象不可删除，请先删除其他形象', 'warning');
+      return;
+    }
+    if (avatarEditId === id) avatarEditId = avatarStore.getActiveAvatarId() ?? avatarStore.getAvatars()[0]?.id ?? null;
+    renderAvatarPanel();
+    showToast(`形象「${record.name}」已删除`, 'info');
+  }
+
   function mountActiveBike(): void {
-    const stage = query<HTMLElement>(`[data-page="${currentView}"] [data-bike-stage]`);
+    const stage = root.querySelector<HTMLElement>(`[data-page="${currentView}"] [data-bike-stage]`);
+    if (!stage) return;
     bike.mount(stage);
     bike.setViewMode(currentView === 'workshop' ? viewMode : 'full');
     bike.setAutoRotate(autoRotate);
@@ -969,10 +1234,11 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       ? query('[data-fitting-summary-slot]')
       : query('[data-workshop-summary-slot]');
     summarySlot.append(sharedSummary);
-    sharedSummary.hidden = view === 'paint' || view === 'hud';
-    document.title = `LOGAN CYCLING CLUB · ${view === 'workshop' ? '装车工坊' : view === 'paint' ? '涂装工坊' : view === 'fitting' ? '赛道内改装' : '骑行 HUD'}`;
+    sharedSummary.hidden = view === 'paint' || view === 'hud' || view === 'avatar';
+    document.title = `LOGAN CYCLING CLUB · ${view === 'workshop' ? '装车工坊' : view === 'paint' ? '涂装工坊' : view === 'fitting' ? '赛道内改装' : view === 'avatar' ? '角色管理' : '骑行 HUD'}`;
     mountActiveBike();
     if (view === 'hud') startRide();
+    if (view === 'avatar') renderAvatarPanel();
     renderState(store.getState());
   }
 
@@ -1003,8 +1269,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   }
 
   async function shareBuildLink(): Promise<void> {
-    const token = encodeBuildState(store.getState());
-    const url = `${location.origin}${location.pathname}${SHARE_HASH_PREFIX}${token}`;
+    const url = `${location.origin}${location.pathname}${buildShareHash(store.getState(), avatarStore.getActiveAvatar())}`;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
@@ -1018,7 +1283,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         document.execCommand('copy');
         holder.remove();
       }
-      showToast('分享链接已复制，发给朋友即可还原这台整车', 'success');
+      showToast('分享链接已复制，含整车方案与当前骑手形象', 'success');
     } catch {
       showToast('复制失败，请从地址栏手动复制当前链接', 'warning');
     }
@@ -1026,17 +1291,26 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
 
   function applySharedFromHash(): void {
     if (!location.hash.startsWith(SHARE_HASH_PREFIX)) return;
-    const decoded = decodeBuildState(location.hash.slice(SHARE_HASH_PREFIX.length));
-    if (!decoded) {
+    const parsed = parseShareHash(location.hash);
+    if (!parsed.bike) {
       showToast('分享链接格式无效，已忽略', 'warning');
       return;
     }
-    store.setFrame(decoded.frameId);
-    store.setGroupSet(decoded.groupsetId);
-    store.setWheel('front', decoded.frontWheelId);
-    store.setWheel('rear', decoded.rearWheelId);
-    store.setPaint(decoded.paint);
-    showToast('已载入朋友分享的装车方案', 'success');
+    store.setFrame(parsed.bike.frameId);
+    store.setGroupSet(parsed.bike.groupsetId);
+    store.setWheel('front', parsed.bike.frontWheelId);
+    store.setWheel('rear', parsed.bike.rearWheelId);
+    store.setPaint(parsed.bike.paint);
+    if (parsed.avatar) {
+      bike.setRiderAvatar?.(parsed.avatar);
+      const token = encodeAvatarConfig(parsed.avatar);
+      const existing = avatarStore.getAvatars().find((item) => encodeAvatarConfig(item) === token);
+      if (existing) avatarStore.setActiveAvatar(existing.id);
+      else avatarStore.createAvatar(parsed.avatar, '分享形象');
+      showToast('已载入朋友分享的装车方案与骑手形象', 'success');
+    } else {
+      showToast('已载入朋友分享的装车方案', 'success');
+    }
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1144,6 +1418,8 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     rideKeys.sway = false;
     bike.setRideWeather?.(weather);
     applyHudEnv();
+    const activeAvatar = avatarStore.getActiveAvatar();
+    if (activeAvatar) bike.setRiderAvatar?.(activeAvatar);
     bike.setRideMode(true);
     rideLast = performance.now();
     rideRaf = requestAnimationFrame(rideLoop);
@@ -1258,6 +1534,17 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       showToast('方案已从本地车库删除', 'info');
       return;
     }
+    if (button.dataset.avatarEnum) {
+      setAvatarValue(button.dataset.avatarEnum, button.dataset.avatarValue ?? '');
+      renderAvatarPanel();
+      return;
+    }
+    if (button.dataset.avatarColor) {
+      const hex = normalizeAvatarHex(button.dataset.avatarHexValue ?? '', '');
+      if (hex) setAvatarValue(button.dataset.avatarColor, hex);
+      renderAvatarPanel();
+      return;
+    }
 
     switch (button.dataset.action) {
       case 'save-build':
@@ -1364,6 +1651,34 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         if (rideRecorder) stopRideRecording();
         else startRideRecording();
         break;
+      case 'avatar-load':
+        loadAvatar(button.dataset.avatarId ?? '');
+        break;
+      case 'avatar-rename':
+        renameAvatar(button.dataset.avatarId ?? '');
+        break;
+      case 'avatar-delete':
+        deleteAvatar(button.dataset.avatarId ?? '');
+        break;
+      case 'avatar-create': {
+        const created = avatarStore.createAvatar(makeAvatarConfig('新形象'), '新形象');
+        if (!created) {
+          showToast(`形象数量已达上限（${AVATAR_LIMIT} 条），请先删除其他形象`, 'warning');
+          break;
+        }
+        avatarEditId = created.id;
+        renderAvatarPanel();
+        showToast('已新建形象，编辑后点「应用当前形象到骑手」', 'success');
+        break;
+      }
+      case 'avatar-apply': {
+        const record = avatarStore.getAvatars().find((item) => item.id === avatarEditId);
+        if (!record) break;
+        avatarStore.setActiveAvatar(record.id);
+        bike.setRiderAvatar?.(record);
+        showToast(`形象「${record.name}」已应用到骑手`, 'success');
+        break;
+      }
     }
   });
 
@@ -1379,24 +1694,60 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       const color = normalizeHex(input.value);
       input.classList.toggle('is-invalid', !color);
       if (color) updateZoneColor(color);
+    } else if (input.matches('[data-avatar-range]')) {
+      const scale = Number(input.dataset.avatarScale ?? '1') || 1;
+      setAvatarValue(input.dataset.avatarRange ?? '', Number(input.value) * scale);
+      renderAvatarRange(input);
+    } else if (input.matches('[data-avatar-hex]')) {
+      const color = normalizeAvatarHex(input.value, '');
+      input.classList.toggle('is-invalid', !color);
+      if (color && input.dataset.avatarHex) setAvatarValue(input.dataset.avatarHex, color);
     }
   });
 
   root.addEventListener('change', (event) => {
     const input = event.target as HTMLInputElement;
-    if (!input.matches('[data-paint-hex]')) return;
-    const color = normalizeHex(input.value);
-    if (color) updateZoneColor(color);
-    else {
-      input.value = activePaintColor().toUpperCase();
-      input.classList.remove('is-invalid');
-      showToast('请输入 6 位 HEX 色值，例如 #E0342B', 'warning');
+    if (input.matches('[data-paint-hex]')) {
+      const color = normalizeHex(input.value);
+      if (color) updateZoneColor(color);
+      else {
+        input.value = activePaintColor().toUpperCase();
+        input.classList.remove('is-invalid');
+        showToast('请输入 6 位 HEX 色值，例如 #E0342B', 'warning');
+      }
+      return;
+    }
+    if (input.matches('[data-avatar-hex]')) {
+      const color = normalizeAvatarHex(input.value, '');
+      if (color && input.dataset.avatarHex) {
+        setAvatarValue(input.dataset.avatarHex, color);
+        input.classList.remove('is-invalid');
+      } else {
+        const record = avatarStore.getAvatars().find((item) => item.id === avatarEditId);
+        const fallback = input.dataset.avatarHex === 'gear.jersey.secondaryOverride'
+          ? record?.gear.jersey.secondaryOverride ?? ''
+          : record?.gear.jersey.primaryOverride ?? '';
+        input.value = fallback.toUpperCase();
+        input.classList.remove('is-invalid');
+        showToast('请输入 6 位 HEX 色值，例如 #E0342B', 'warning');
+      }
+      return;
+    }
+    if (input.matches('[data-avatar-name]')) {
+      const name = input.value.trim().slice(0, AVATAR_NAME_MAX) || '未命名形象';
+      if (avatarEditId) avatarStore.updateAvatar(avatarEditId, { name });
+      renderAvatarPanel();
+      return;
+    }
+    if (input.matches('[data-avatar-flag]')) {
+      if (input.dataset.avatarFlag) setAvatarValue(input.dataset.avatarFlag, input.checked);
+      renderAvatarPanel();
     }
   });
 
   root.addEventListener('keydown', (event) => {
     const input = event.target as HTMLInputElement;
-    if (event.key === 'Enter' && input.matches('[data-paint-hex]')) input.blur();
+    if (event.key === 'Enter' && input.matches('[data-paint-hex], [data-avatar-hex], [data-avatar-name]')) input.blur();
   });
 
   document.addEventListener('keydown', (event) => {
@@ -1435,6 +1786,7 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   buildGauge();
   applySharedFromHash();
   renderPaintTabs();
+  renderAvatarPanel();
   switchView('workshop');
   store.subscribe((state) => {
     bike.update(state);
