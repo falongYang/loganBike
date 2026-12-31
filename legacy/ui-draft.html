@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RIDER STUDIO · UI 复原稿（LOGAN CYCLING CLUB）</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root{
+    --red:#e0342b; --bg:#101014; --screen:#060608;
+    --panel:rgba(255,255,255,.045); --panel-b:rgba(255,255,255,.09);
+    --txt:#f2f2f3; --dim:rgba(255,255,255,.55); --faint:rgba(255,255,255,.35);
+    --green:#39c46a; --gold:#e9b44c;
+  }
+  body{ background:var(--bg); color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    padding:28px 34px 60px; }
+  /* ============ 文档头 ============ */
+  .doc-head{ margin-bottom:18px; }
+  .doc-head .kicker{ display:flex; align-items:center; gap:10px; font-size:12px; letter-spacing:.2em; color:var(--dim); }
+  .doc-head .kicker .slashes{ display:inline-flex; gap:3px; }
+  .doc-head .kicker .slashes i{ width:5px; height:14px; background:var(--red); transform:skewX(-18deg); }
+  .doc-head .kicker .slashes i:last-child{ height:10px; }
+  h1{ font-size:26px; font-weight:800; margin-top:8px; letter-spacing:.02em; }
+  .doc-sub{ font-size:13px; color:var(--dim); margin-top:6px; line-height:1.7; }
+  .doc-sub b{ color:var(--txt); font-weight:600; }
+  /* ============ 标签导航 ============ */
+  .tabs{ display:flex; gap:8px; margin:22px 0 14px; flex-wrap:wrap; align-items:center; }
+  .tabs button{ background:var(--panel); border:1px solid var(--panel-b); color:var(--txt);
+    padding:9px 18px; border-radius:8px; font-size:14px; cursor:pointer; font-weight:600; letter-spacing:.05em; }
+  .tabs button.on{ background:#fff; color:#0a0a0c; border-color:#fff; }
+  .tabs .annolab{ margin-left:auto; display:flex; align-items:center; gap:8px; font-size:13px; color:var(--dim); cursor:pointer; user-select:none; }
+  .tabs input[type=checkbox]{ accent-color:var(--red); width:16px; height:16px; }
+  /* ============ 屏幕公共 ============ */
+  .screen{ display:none; }
+  .screen.on{ display:block; }
+  .frame{ position:relative; background:var(--screen); border:1px solid var(--panel-b); border-radius:14px; overflow:hidden; }
+  .src-chip{ display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:12px; color:var(--dim); }
+  .src-chip i{ width:8px; height:8px; border-radius:50%; background:var(--red); flex:none; }
+  .src-chip b{ color:var(--txt); font-weight:600; }
+  .wm{ position:absolute; left:50%; transform:translateX(-50%); bottom:10px; font-size:12px; color:var(--faint); z-index:5; letter-spacing:.1em; white-space:nowrap; }
+  /* 标注点 */
+  .anno{ display:none; position:absolute; z-index:9; width:22px; height:22px; border-radius:50%;
+    background:var(--gold); color:#111; font-size:12px; font-weight:800; line-height:22px; text-align:center;
+    box-shadow:0 0 0 3px rgba(233,180,76,.25); cursor:default; }
+  body.show-anno .anno{ display:block; }
+  .legend{ margin-top:14px; background:var(--panel); border:1px solid var(--panel-b); border-radius:10px; padding:14px 18px; }
+  .legend h3{ font-size:13px; margin-bottom:10px; color:var(--txt); letter-spacing:.08em; }
+  .legend ol{ list-style:none; display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:6px 24px; }
+  .legend li{ font-size:12px; color:var(--dim); line-height:1.7; padding-left:28px; position:relative; }
+  .legend li b{ color:var(--gold); font-weight:800; position:absolute; left:0; }
+  .legend li em{ color:var(--txt); font-style:normal; font-weight:600; }
+  .legend li .inf{ color:var(--faint); }
+  /* 按钮/控件通用 */
+  .btn{ border-radius:8px; font-weight:600; letter-spacing:.04em; border:1px solid transparent; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  .btn.ghost{ background:rgba(255,255,255,.08); color:var(--txt); }
+  .btn.light{ background:#e8e8ea; color:#0a0a0c; }
+  .btn.red{ background:var(--red); color:#fff; }
+  .btn.outline{ background:transparent; color:var(--txt); border-color:rgba(255,255,255,.35); }
+  /* ============ S1 装车工坊 ============ */
+  .s1{ display:grid; grid-template-columns:1fr 312px; height:620px; }
+  .s1 .view{ position:relative; }
+  .s1 .brand{ position:absolute; left:34px; top:26px; }
+  .brand .sl{ display:flex; gap:4px; align-items:flex-end; margin-bottom:8px; }
+  .brand .sl i{ width:7px; height:18px; background:var(--red); transform:skewX(-18deg); }
+  .brand .sl i:last-child{ height:12px; }
+  .brand .sl span{ font-size:12px; letter-spacing:.28em; color:var(--dim); margin-left:8px; font-weight:600; }
+  .brand .sl span b{ color:var(--txt); }
+  .brand h2{ font-size:30px; font-weight:800; letter-spacing:.01em; margin-top:6px; }
+  .brand .meta{ display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; color:var(--dim); }
+  .brand .meta svg{ flex:none; }
+  .brand .meta b{ color:var(--txt); font-weight:700; white-space:nowrap; }
+  .s1 .curpart{ position:absolute; left:34px; bottom:44px; }
+  .s1 .curpart .row{ display:flex; align-items:baseline; gap:14px; }
+  .s1 .curpart .bar{ width:6px; height:40px; background:var(--red); align-self:center; flex:none; }
+  .s1 .curpart h3{ font-size:26px; font-weight:800; white-space:nowrap; }
+  .s1 .curpart .hint{ font-size:12px; color:var(--dim); margin-top:8px; letter-spacing:.04em; white-space:nowrap; }
+  .s1 .views{ display:flex; gap:8px; margin-top:14px; }
+  .s1 .views .btn{ padding:8px 16px; font-size:13px; }
+  .bike-stage{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  .bike-stage svg{ width:86%; max-width:600px; }
+  .s1 .p{ background:rgba(12,12,14,.78); border-left:1px solid var(--panel-b); backdrop-filter:none; padding:14px 16px 12px; display:flex; flex-direction:column; gap:11px; overflow:hidden; }
+  .ptabs{ display:flex; gap:20px; border-bottom:1px solid var(--panel-b); padding-bottom:10px; }
+  .ptabs span{ font-size:14px; color:var(--faint); font-weight:600; letter-spacing:.1em; cursor:pointer; }
+  .ptabs span.on{ color:#fff; border-bottom:2px solid var(--red); padding-bottom:8px; margin-bottom:-11px; }
+  .p .row1{ display:flex; justify-content:space-between; align-items:center; font-size:14px; color:var(--dim); }
+  .p .row1 b{ color:#fff; font-weight:700; }
+  .btn.geartry{ padding:10px; font-size:14px; width:100%; background:rgba(255,255,255,.06); color:var(--txt); border-color:rgba(255,255,255,.25); }
+  .parts{ display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+  .parts .btn{ padding:9px 0; font-size:13px; background:rgba(255,255,255,.07); color:var(--txt); }
+  .glist{ display:flex; flex-direction:column; gap:6px; overflow-y:auto; flex:1; min-height:48px; }
+  .glist .gi{ border:1px solid var(--panel-b); border-radius:9px; padding:7px 12px; position:relative; cursor:pointer; flex:none; }
+  .glist .gi h4{ font-size:14px; font-weight:700; letter-spacing:.02em; }
+  .glist .gi p{ font-size:11px; color:var(--dim); margin-top:3px; letter-spacing:.02em; white-space:nowrap; }
+  .glist .gi.sel{ background:var(--red); border-color:var(--red); }
+  .glist .gi.sel p{ color:rgba(255,255,255,.85); }
+  .glist .gi.sel::after{ content:"✓"; position:absolute; right:12px; top:50%; transform:translateY(-50%); font-weight:800; }
+  .glist .gi.sel h4, .glist .gi.sel p{ padding-right:22px; }
+  .p .param{ display:flex; justify-content:space-between; font-size:13px; color:var(--dim); }
+  .p .param b{ color:#fff; }
+  .p .price .lab{ font-size:12px; color:var(--dim); }
+  .p .price .num{ display:flex; align-items:baseline; gap:12px; }
+  .p .price .num b{ font-size:26px; font-weight:800; letter-spacing:.02em; }
+  .p .price .num span{ font-size:12px; color:var(--faint); }
+  .btn.confirm{ padding:12px; font-size:15px; width:100%; flex:none; }
+  /* ============ S2 涂装工坊 ============ */
+  .s2{ display:grid; grid-template-columns:340px 1fr; height:620px; }
+  .s2 .lp{ background:rgba(12,12,14,.78); padding:20px; display:flex; flex-direction:column; gap:16px; overflow-y:auto; }
+  .s2 .ph{ display:flex; align-items:center; gap:10px; }
+  .s2 .ph .sl{ display:flex; gap:3px; }
+  .s2 .ph .sl i{ width:6px; height:15px; background:var(--red); transform:skewX(-18deg); }
+  .s2 .ph .sl i:last-child{ height:10px; }
+  .s2 .ph span{ font-size:12px; color:var(--dim); letter-spacing:.1em; }
+  .s2 .ph span b{ color:var(--txt); }
+  .s2 h2{ font-size:26px; font-weight:800; }
+  .ptabs2{ display:flex; gap:16px; }
+  .ptabs2 span{ font-size:13px; color:var(--faint); font-weight:600; padding:7px 2px; cursor:pointer; }
+  .ptabs2 span.on{ color:#fff; border-bottom:2px solid #fff; }
+  .mod{ border:1px solid var(--panel-b); border-radius:10px; padding:12px 14px; }
+  .mod .mh{ display:flex; justify-content:space-between; align-items:center; margin-bottom:11px; }
+  .mod .mh h3{ font-size:14px; letter-spacing:.06em; }
+  .mod .mh a{ font-size:11px; color:var(--dim); border:1px solid var(--panel-b); border-radius:6px; padding:4px 9px; text-decoration:none; color:var(--dim); }
+  .zones{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .zones .z{ padding:9px 0; text-align:center; font-size:13px; font-weight:600; border-radius:7px; background:rgba(255,255,255,.06); color:var(--dim); border:1px solid transparent; cursor:pointer; }
+  .zones .z.on{ border-color:#fff; color:#fff; background:rgba(255,255,255,.1); }
+  .pickrow{ display:flex; gap:8px; margin-top:11px; }
+  .pickrow .btn{ padding:8px 14px; font-size:12px; background:rgba(255,255,255,.07); color:var(--txt); }
+  .pickrow .hex{ flex:1; border:1px solid var(--panel-b); border-radius:8px; background:rgba(255,255,255,.05); color:var(--txt); font-size:13px; padding:8px 12px; letter-spacing:.08em; font-family:ui-monospace,Menlo,monospace; }
+  .swatches{ display:grid; grid-template-columns:repeat(12,1fr); gap:6px; margin-top:11px; }
+  .swatches i{ aspect-ratio:1; border-radius:50%; cursor:pointer; border:2px solid transparent; }
+  .swatches i.on{ border-color:#fff; box-shadow:0 0 0 2px rgba(255,255,255,.2); }
+  .opts{ display:flex; gap:7px; flex-wrap:wrap; }
+  .opts .o{ flex:1; text-align:center; padding:9px 4px; font-size:13px; font-weight:600; border-radius:7px; background:rgba(255,255,255,.06); color:var(--dim); border:1px solid transparent; cursor:pointer; white-space:nowrap; }
+  .opts .o.on{ border-color:#fff; color:#fff; background:rgba(255,255,255,.1); }
+  .s2 .rview{ position:relative; background:radial-gradient(90% 75% at 50% 42%, rgba(120,90,180,.14) 0%, rgba(255,255,255,.03) 45%, transparent 75%); }
+  .s2 .step{ position:absolute; right:26px; top:22px; font-size:20px; color:rgba(255,255,255,.85); font-weight:700; }
+  .s2 .step b{ color:var(--gold); }
+  /* ============ S3 赛道内改装 ============ */
+  .s3wrap{ display:flex; flex-direction:column; height:660px; }
+  .s3top{ display:flex; align-items:center; justify-content:space-between; padding:13px 22px; border-bottom:1px solid var(--panel-b); background:rgba(255,255,255,.02); }
+  .s3top .lg{ display:flex; align-items:center; gap:11px; }
+  .s3top .lg .e{ width:30px; height:30px; background:linear-gradient(135deg,var(--red),#7a1712); border-radius:7px; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:16px; }
+  .s3top .lg .t b{ font-size:15px; letter-spacing:.12em; display:block; }
+  .s3top .lg .t span{ font-size:10px; letter-spacing:.3em; color:var(--dim); }
+  .s3top .mid{ font-size:14px; letter-spacing:.4em; color:var(--dim); font-weight:600; }
+  .s3top .rt{ display:flex; align-items:center; gap:10px; }
+  .wsel{ border:1px solid var(--panel-b); border-radius:7px; padding:6px 13px; font-size:13px; color:var(--txt); display:flex; gap:8px; align-items:center; background:rgba(255,255,255,.04); }
+  .wsel::after{ content:"▾"; color:var(--dim); font-size:10px; }
+  .icotog{ width:32px; height:32px; border-radius:7px; border:1px solid var(--panel-b); display:flex; align-items:center; justify-content:center; font-size:14px; color:var(--dim); background:rgba(255,255,255,.03); }
+  .switches{ display:flex; gap:8px; }
+  .switches .btn{ padding:7px 13px; font-size:12.5px; background:rgba(255,255,255,.08); color:var(--txt); }
+  .switches .btn.on{ background:#e8e8ea; color:#0a0a0c; }
+  .s3mid{ flex:1; display:grid; grid-template-columns:225px 1fr 236px; min-height:0; }
+  .s3mid .lcol{ padding:18px; display:flex; flex-direction:column; gap:14px; border-right:1px solid var(--panel-b); }
+  .s3mid .wh .tp{ display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; }
+  .s3mid .wh .tp .b{ font-weight:900; font-size:15px; letter-spacing:.12em; }
+  .s3mid .wh .tp .idx{ font-size:12px; color:var(--dim); letter-spacing:.06em; }
+  .s3mid .wh h2{ font-size:29px; font-weight:800; letter-spacing:.01em; }
+  .s3mid .wh .feat{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-top:8px; }
+  .s3mid .wh .feat b{ color:var(--txt); font-weight:600; }
+  .s3mid .wh .rw{ font-size:12.5px; color:var(--dim); margin-top:5px; }
+  .s3mid .wh .rw b{ color:var(--txt); }
+  .cmp{ border:1px solid var(--panel-b); border-radius:10px; padding:13px 14px; }
+  .cmp h3{ font-size:13px; letter-spacing:.14em; margin-bottom:12px; }
+  .cmp .rw2{ display:grid; grid-template-columns:36px 1fr 30px 26px; align-items:center; gap:9px; margin-bottom:11px; }
+  .cmp .rw2 .nm{ font-size:12px; color:var(--dim); }
+  .cmp .rw2 .tr{ height:5px; border-radius:3px; background:rgba(255,255,255,.1); position:relative; overflow:hidden; }
+  .cmp .rw2 .tr i{ position:absolute; left:0; top:0; bottom:0; background:#e8e8ea; border-radius:3px; }
+  .cmp .rw2 .vl{ font-size:13px; font-weight:700; text-align:right; }
+  .cmp .rw2 .df{ font-size:11px; font-weight:700; text-align:right; }
+  .df.up{ color:var(--green); } .df.dn{ color:var(--red); } .df.eq{ color:var(--faint); }
+  .s3mid .cc{ position:relative; }
+  .s3mid .rcol{ padding:18px; display:flex; flex-direction:column; gap:13px; border-left:1px solid var(--panel-b); }
+  .rcol h3{ font-size:14px; letter-spacing:.1em; }
+  .krow{ display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--dim); border-bottom:1px solid rgba(255,255,255,.06); padding-bottom:9px; }
+  .krow b{ color:var(--txt); font-weight:600; }
+  .krow.open::after{ content:"▾"; color:var(--dim); font-size:10px; margin-left:8px; }
+  .krow .dd{ border:1px solid var(--panel-b); border-radius:6px; padding:4px 10px; font-size:12px; color:var(--txt); display:inline-flex; gap:7px; align-items:center; background:rgba(255,255,255,.04); }
+  .krow .dd::after{ content:"▾"; font-size:9px; color:var(--dim); }
+  .ownrow{ display:flex; justify-content:space-between; align-items:center; }
+  .ownrow span{ font-size:13px; color:var(--dim); }
+  .btn.mix{ padding:8px 15px; font-size:12.5px; background:rgba(255,255,255,.08); color:var(--txt); }
+  .rcol .note{ font-size:11px; color:var(--faint); margin-top:auto; letter-spacing:.03em; }
+  .s3bot{ border-top:1px solid var(--panel-b); background:rgba(255,255,255,.02); display:flex; align-items:center; gap:16px; padding:12px 22px; }
+  .escbtn{ display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--dim); border:1px solid var(--panel-b); border-radius:8px; padding:9px 13px; white-space:nowrap; }
+  .escbtn kbd{ border:1px solid var(--panel-b); border-radius:4px; padding:1px 6px; font-size:10px; color:var(--txt); }
+  .selcard{ border-left:4px solid #8a4fd3; padding:2px 12px; white-space:nowrap; }
+  .selcard span{ font-size:11.5px; color:var(--dim); display:block; }
+  .selcard b{ font-size:16px; font-weight:800; letter-spacing:.01em; }
+  .wheelstrip{ flex:1; display:flex; gap:10px; align-items:center; overflow:hidden; }
+  .wcard{ flex:none; width:122px; border:1px solid var(--panel-b); border-radius:9px; padding:9px 5px 7px; text-align:center; cursor:pointer; position:relative; }
+  .wcard .th{ width:52px; height:52px; margin:0 auto 7px; border-radius:50%; border:4px solid rgba(255,255,255,.14); border-top-color:rgba(255,255,255,.45); }
+  .wcard span{ font-size:10.5px; color:var(--dim); display:block; line-height:1.45; white-space:normal; }
+  .wcard.on{ background:#f0f0f2; border-color:#f0f0f2; }
+  .wcard.on .th{ border-color:rgba(0,0,0,.15); border-top-color:rgba(0,0,0,.55); }
+  .wcard.on span{ color:#0a0a0c; font-weight:600; }
+  .wcard.on::after{ content:""; position:absolute; left:32%; right:32%; bottom:-5px; height:3px; background:var(--red); border-radius:2px; }
+  .parr{ color:var(--dim); font-size:13px; flex:none; }
+  .cats{ display:flex; gap:6px; flex:none; }
+  .cats .c{ font-size:12.5px; font-weight:600; padding:8px 11px; border-radius:7px; color:var(--dim); background:rgba(255,255,255,.05); cursor:pointer; white-space:nowrap; }
+  .cats .c.on{ background:#e8e8ea; color:#0a0a0c; }
+  .btn.cancelx{ padding:10px 16px; font-size:13px; background:rgba(255,255,255,.08); color:var(--txt); white-space:nowrap; }
+  .btn.install{ padding:10px 22px; font-size:13.5px; white-space:nowrap; }
+  /* ============ S4 骑行 HUD ============ */
+  .s4{ position:relative; height:640px; overflow:hidden; background:#9db8cf; }
+  .s4 .scene{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .hud-card{ background:rgba(8,10,12,.62); border:1px solid rgba(255,255,255,.1); border-radius:10px;
+    box-shadow:0 2px 14px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06); }
+  .hud-rank{ position:absolute; left:26px; top:22px; }
+  .hud-rank .rkwrap{ display:flex; align-items:center; gap:12px; }
+  .hud-rank .sl{ display:flex; gap:4px; align-items:flex-end; }
+  .hud-rank .sl i{ width:8px; height:34px; background:var(--red); transform:skewX(-18deg); border-radius:1px; }
+  .hud-rank .sl i:last-child{ height:22px; }
+  .hud-rank .rk{ display:flex; align-items:baseline; gap:5px; font-weight:800; font-style:italic; text-shadow:0 2px 6px rgba(0,0,0,.45); }
+  .hud-rank .rk b{ font-size:52px; line-height:1; letter-spacing:-.02em; }
+  .hud-rank .rk span{ font-size:24px; color:rgba(255,255,255,.72); }
+  .hud-rank .tm{ margin-top:10px; padding:7px 13px; display:inline-flex; gap:9px; align-items:center;
+    font-size:20px; font-weight:700; font-style:italic; letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+  .hud-rank .gap{ margin-top:9px; font-size:13px; color:rgba(255,255,255,.92); letter-spacing:.02em; padding:7px 11px;
+    display:flex; gap:8px; align-items:center; width:max-content; }
+  .hud-rank .gap em{ font-style:normal; color:var(--gold); font-weight:700; font-variant-numeric:tabular-nums; }
+  .hud-rank .gap .pos{ display:inline-block; width:7px; height:7px; border-radius:50%; background:#8fb8e8; }
+  .hud-rank .gap .pos.me{ background:var(--red); }
+  .hud-env{ position:absolute; right:24px; top:22px; padding:9px 14px; font-size:12.5px; color:rgba(255,255,255,.92);
+    display:flex; gap:14px; align-items:center; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+  .hud-env b{ font-weight:700; }
+  .hud-env .sep{ color:rgba(255,255,255,.3); }
+  .hud-map{ position:absolute; top:22px; left:50%; transform:translateX(-50%); padding:10px 12px 8px; }
+  .hud-map .cap{ font-size:10px; letter-spacing:.22em; color:rgba(255,255,255,.5); text-align:center; margin-top:4px; }
+  .hud-dash{ position:absolute; bottom:20px; left:50%; transform:translateX(-50%); display:flex; align-items:flex-end; gap:26px; }
+  .hud-side{ display:flex; flex-direction:column; gap:10px; padding:12px 15px; min-width:138px; }
+  .hud-side .big{ display:flex; align-items:baseline; gap:7px; font-style:italic; }
+  .hud-side .big b{ font-size:30px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .hud-side .big span{ font-size:11px; color:rgba(255,255,255,.62); letter-spacing:.1em; }
+  .hud-side .sm{ display:flex; justify-content:space-between; font-size:12px; color:rgba(255,255,255,.78); font-variant-numeric:tabular-nums; }
+  .hud-side .sm b{ font-weight:700; color:#fff; }
+  .hud-side .tag{ font-size:11px; color:var(--gold); letter-spacing:.14em; }
+  .hud-side .vline{ height:1px; background:rgba(255,255,255,.1); }
+  .energy .bar{ height:10px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.16); border-radius:6px; overflow:hidden; }
+  .energy .bar i{ display:block; width:100%; height:100%; background:linear-gradient(90deg,#a31d16,var(--red)); border-radius:5px; }
+  .energy .lb{ display:flex; justify-content:space-between; font-size:11.5px; color:rgba(255,255,255,.75); margin-top:5px; font-variant-numeric:tabular-nums; }
+  .energy .lb b{ color:#fff; font-weight:700; }
+  .gauge{ position:relative; width:232px; height:180px; }
+  .gauge svg{ position:absolute; inset:0; overflow:visible; }
+  .gauge .num{ position:absolute; left:0; right:0; top:56px; text-align:center; font-style:italic; }
+  .gauge .num b{ font-size:50px; font-weight:800; line-height:.95; letter-spacing:-.02em; font-variant-numeric:tabular-nums;
+    text-shadow:0 3px 10px rgba(0,0,0,.55); }
+  .gauge .num span{ display:block; font-size:13px; color:rgba(255,255,255,.7); letter-spacing:.32em; margin-top:6px; padding-left:.32em; }
+  /* ============ 页脚来源 ============ */
+  .srcs{ margin-top:26px; }
+  .srcs h3{ font-size:14px; letter-spacing:.08em; margin-bottom:12px; }
+  .srcs table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  .srcs th{ text-align:left; color:var(--faint); font-weight:600; padding:7px 10px; border-bottom:1px solid var(--panel-b); letter-spacing:.05em; }
+  .srcs td{ padding:8px 10px; border-bottom:1px solid rgba(255,255,255,.05); color:var(--dim); line-height:1.6; vertical-align:top; }
+  .srcs td.n{ white-space:nowrap; color:var(--txt); font-weight:600; }
+  .srcs a{ color:#8ab4e8; text-decoration:none; }
+  @media (max-width:1100px){
+    .s1,.s2{ height:auto; grid-template-columns:1fr; }
+    .s3mid{ grid-template-columns:1fr; }
+    .frame{ height:auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="doc-head">
+  <div class="kicker">
+    <span class="slashes"><i></i><i></i></span>
+    <span>RIDER STUDIO · UI RESTORATION DRAFT</span>
+  </div>
+  <h1>「LOGAN CYCLING CLUB」骑行游戏 · UI 稿 V1</h1>
+  <div class="doc-sub">
+    覆盖 <b>装车工坊 / 涂装工坊 / 赛道内改装 / 骑行 HUD</b> 四个核心界面。
+    打开右上角「显示标注」可查看每个界面元素的详细说明；灰色说明为未直接可见、但属既定功能的推断项。
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="on" data-s="s1">① 装车工坊</button>
+  <button data-s="s2">② 涂装工坊</button>
+  <button data-s="s3">③ 赛道内改装 · 轮组</button>
+  <button data-s="s4">④ 骑行 HUD</button>
+  <label class="annolab"><input type="checkbox" id="annochk">显示标注</label>
+</nav>
+
+<!-- ================= S1 装车工坊 ================= -->
+<section class="screen on" id="s1">
+  <div class="frame">
+    <div class="s1">
+      <!-- 3D 视图区 -->
+      <div class="view">
+        <div class="brand">
+          <div class="sl"><i></i><i></i><span>LOGAN / <b>WORKSHOP</b></span></div>
+          <h2>S-WORKS TARMAC SL8</h2>
+          <div class="meta">
+            <svg width="15" height="13" viewBox="0 0 15 13" fill="none"><path d="M1 12V2.5A1.5 1.5 0 0 1 2.5 1H5l1.2 1.8h6.3A1.5 1.5 0 0 1 14 4.3V12H1Z" stroke="rgba(242,242,243,.7)" stroke-width="1.3"/></svg>
+            <b>白金</b>·<b>7.101 kg</b>
+          </div>
+        </div>
+        <div class="bike-stage">
+          <svg viewBox="0 0 560 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- 地面反光 -->
+            <ellipse cx="280" cy="286" rx="240" ry="16" fill="rgba(255,255,255,.05)"/>
+            <!-- 后轮 -->
+            <circle cx="138" cy="216" r="76" stroke="#c9ccd0" stroke-width="5"/>
+            <circle cx="138" cy="216" r="66" stroke="rgba(201,204,208,.3)" stroke-width="2"/>
+            <circle cx="138" cy="216" r="9" fill="#9a9da1"/>
+            <!-- 前轮 -->
+            <circle cx="408" cy="216" r="76" stroke="#c9ccd0" stroke-width="5"/>
+            <circle cx="408" cy="216" r="66" stroke="rgba(201,204,208,.3)" stroke-width="2"/>
+            <circle cx="408" cy="216" r="9" fill="#9a9da1"/>
+            <!-- 碟片 -->
+            <circle cx="152" cy="216" r="24" stroke="rgba(255,255,255,.5)" stroke-width="3"/>
+            <!-- 车架（白金白） -->
+            <g stroke="#e9e7e2" stroke-width="7" stroke-linecap="round">
+              <path d="M254 218 L214 104"/><!-- 座管 -->
+              <path d="M254 218 L352 112"/><!-- 下管 -->
+              <path d="M219 112 L340 106"/><!-- 上管 -->
+              <path d="M138 216 L222 116"/><!-- 后上叉 -->
+              <path d="M138 218 L254 220"/><!-- 后下叉 -->
+              <path d="M356 108 L408 216"/><!-- 前叉 -->
+            </g>
+            <path d="M350 104 L368 92" stroke="#e9e7e2" stroke-width="7" stroke-linecap="round"/>
+            <path d="M368 92 q14 2 12 14 q-2 12 -16 10" stroke="#2a2a2e" stroke-width="6" stroke-linecap="round"/><!-- 弯把 -->
+            <path d="M198 96 h34" stroke="#2a2a2e" stroke-width="6" stroke-linecap="round"/><!-- 坐垫 -->
+            <!-- 曲柄 -->
+            <circle cx="254" cy="220" r="17" stroke="#c9ccd0" stroke-width="5"/>
+            <path d="M254 220 L282 236" stroke="#b9bcc0" stroke-width="6" stroke-linecap="round"/>
+            <path d="M254 220 L228 204" stroke="#b9bcc0" stroke-width="6" stroke-linecap="round"/>
+            <text x="246" y="70" fill="rgba(255,255,255,.28)" font-size="15" font-family="Arial" font-weight="bold" letter-spacing="4">S - W O R K S</text>
+          </svg>
+        </div>
+        <div class="curpart">
+          <div class="row">
+            <div class="bar"></div>
+            <h3>RED AXS</h3>
+          </div>
+          <div class="hint">点击零件近看 · 拖动旋转</div>
+          <div class="views">
+            <span class="btn light">整车</span>
+            <span class="btn ghost">视角</span>
+            <span class="btn ghost">分解</span>
+            <span class="btn ghost">📷 摄影</span>
+          </div>
+        </div>
+        <div class="wm">游戏开发中，均为实机表现</div>
+        <span class="anno" style="left:16px;top:20px;">1</span>
+        <span class="anno" style="left:16px;top:112px;">2</span>
+        <span class="anno" style="left:16px;bottom:150px;">3</span>
+        <span class="anno" style="left:200px;bottom:44px;">4</span>
+      </div>
+      <!-- 右侧配置面板 -->
+      <div class="p">
+        <div class="ptabs"><span>工位</span><span class="on">方案</span></div>
+        <div class="row1"><span>车型定位</span><b>竞赛车</b></div>
+        <button class="btn outline geartry">试转档位</button>
+        <div class="parts">
+          <span class="btn">牙盘</span><span class="btn">前拨</span>
+          <span class="btn">飞轮</span><span class="btn">后拨</span>
+          <span class="btn">手变</span><span class="btn">拨片</span>
+          <span class="btn">前夹器</span><span class="btn">后夹器</span>
+        </div>
+        <div class="glist">
+          <div class="gi"><h4>105 Di2</h4><p>50 / 34 T · 11-34 T · 爬坡省力</p></div>
+          <div class="gi"><h4>ULTEGRA Di2</h4><p>52 / 36 T · 11-30 T · 综合竞赛</p></div>
+          <div class="gi"><h4>DURA-ACE Di2</h4><p>54 / 40 T · 11-30 T · 高速冲刺</p></div>
+          <div class="gi sel"><h4>SRAM RED AXS</h4><p>52 / 39 T · 10-33 T · 轻量竞速</p></div>
+        </div>
+        <div class="param"><span>牙盘</span><b>RED AXS · Quarq</b></div>
+        <div class="price">
+          <div class="lab">参考售价</div>
+          <div class="num"><b>62,500</b><span>ⓘ ⛶</span></div>
+        </div>
+        <button class="btn red confirm">确认装车</button>
+        <span class="anno" style="right:210px;top:14px;">5</span>
+        <span class="anno" style="right:8px;top:66px;">6</span>
+        <span class="anno" style="right:8px;top:130px;">7</span>
+        <span class="anno" style="right:8px;bottom:210px;">8</span>
+        <span class="anno" style="left:8px;bottom:150px;">9</span>
+        <span class="anno" style="left:8px;bottom:100px;">10</span>
+        <span class="anno" style="left:50%;bottom:6px;transform:translateX(-50%);">11</span>
+      </div>
+    </div>
+  </div>
+  <div class="legend"><h3>标注对照（S1 装车工坊）</h3><ol>
+    <li><b>1</b><em>工牌标识</em>：双红斜杠 + LOGAN / WORKSHOP</li>
+    <li><b>2</b><em>车架标题区</em>：车型大字 + 文件夹图标 + 涂装「白金」+ 整车重量。换件后重量实时变化：BORA 轮组 6.929 kg → RED AXS 7.101 kg → 真皮把带 7.133 kg</li>
+    <li><b>3</b><em>当前选中部件</em>：红竖条 + 部件名（RED AXS 牙盘特写）+ 提示「点击零件近看 · 拖动旋转」</li>
+    <li><b>4</b><em>查看模式</em>：整车（选中·浅色）/ 视角 / 分解 / 摄影 四按钮组</li>
+    <li><b>5</b><em>双标签</em>：工位 | 方案（当前选中为方案）</li>
+    <li><b>6</b><em>方案页属性</em>：车型定位「竞赛车」+「试转档位」按钮（黑边白字）</li>
+    <li><b>7</b><em>部件八宫格</em>：牙盘/飞轮/手变/前夹器 + 前拨/后拨/拨片/后夹器，两列排布</li>
+    <li><b>8</b><em>套件列表</em>：4 款电变，每项含齿比与风格摘要；右侧带滚动箭头</li>
+    <li><b>9</b><em>选中态</em>：红底白字 + 行尾对勾（SRAM RED AXS）；悬停态为鼠标移过 DURA-ACE</li>
+    <li><b>10</b><em>参数联动</em>：牙盘 = RED AXS · Quarq；参考售价 62,500（大字）+ 两个小功能按钮</li>
+    <li><b>11</b><em>主操作</em>：红色圆角按钮「确认装车」。底部常驻水印「游戏开发中，均为实机表现」</li>
+    <li><b>附</b><span class="inf">工坊同样覆盖配件单品预览（如 S-Works Ares 2 锁鞋暗场特写）；把带页含 配色 / 皮纹（82 g）/ 参考车价 75,445 / 预估车重 7.133 kg。</span></li>
+  </ol></div>
+</section>
+
+<!-- ================= S2 涂装工坊 ================= -->
+<section class="screen" id="s2">
+  <div class="frame">
+    <div class="s2">
+      <!-- 左：编辑面板 -->
+      <div class="lp">
+        <div class="ph">
+          <span class="sl"><i></i><i></i></span>
+          <span>QUICK PRO | <b>ER:ONE</b> QUICK PRO</span>
+        </div>
+        <h2>涂装工坊</h2>
+        <div class="ptabs2"><span>分色设计</span><span class="on">颜色与漆面</span><span>车标 LOGO</span></div>
+        <div class="mod">
+          <div class="mh"><h3>配色区域</h3><a href="javascript:void(0)">交换主副色</a></div>
+          <div class="zones">
+            <span class="z">主色</span><span class="z">中段</span><span class="z on">副色</span><span class="z">LOGO</span>
+          </div>
+          <div class="pickrow"><span class="btn">取色</span><span class="hex">#772EBA</span></div>
+          <div class="swatches">
+            <i style="background:#F5F6F7"></i><i style="background:#C9CCD1"></i><i style="background:#6E7178"></i><i style="background:#0B0B0D"></i><i style="background:#E01F26"></i><i style="background:#F07E1A"></i><i style="background:#F5C518"></i><i style="background:#35C24A"></i><i style="background:#16B0B8"></i><i style="background:#1E62D0"></i><i style="background:#7A3FD1"></i><i style="background:#F05FA0"></i>
+            <i style="background:#EDE3D2"></i><i style="background:#C89F71"></i><i style="background:#7A4A21"></i><i style="background:#1F2E4A"></i><i style="background:#7B1E28"></i><i style="background:#F2C4CB"></i><i style="background:#EFE08A"></i><i style="background:#7CB342"></i><i style="background:#9FD8CB"></i><i style="background:#7FB3E0"></i><i style="background:#C7B3E8"></i><i class="on" style="background:#772EBA"></i>
+          </div>
+        </div>
+        <div class="mod">
+          <div class="mh"><h3>漆料</h3></div>
+          <div class="opts"><span class="o">纯色漆</span><span class="o on">冰裂</span><span class="o">变色龙</span></div>
+        </div>
+        <div class="mod">
+          <div class="mh"><h3>漆面质感</h3><a href="javascript:void(0)" style="border:none;padding:0;font-size:11px;">同步各区漆面</a></div>
+          <div class="opts"><span class="o on">亮光</span><span class="o">珠光</span><span class="o">金属</span><span class="o">哑光</span></div>
+        </div>
+        <span class="anno" style="right:10px;top:14px;">1</span>
+        <span class="anno" style="right:10px;top:96px;">2</span>
+        <span class="anno" style="right:10px;top:150px;">3</span>
+        <span class="anno" style="left:10px;top:238px;">4</span>
+        <span class="anno" style="left:10px;top:300px;">5</span>
+        <span class="anno" style="left:10px;top:360px;">6</span>
+        <span class="anno" style="left:10px;top:430px;">7</span>
+      </div>
+      <!-- 右：3D 预览 -->
+      <div class="rview">
+        <div class="step"><b>02</b> / 分区选色，定制漆面</div>
+        <div class="bike-stage">
+          <svg viewBox="0 0 560 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="pg" x1="330" y1="0" x2="180" y2="320" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#1F2E4A"/>
+                <stop offset="0.45" stop-color="#E05430"/>
+                <stop offset="0.78" stop-color="#772EBA"/>
+                <stop offset="1" stop-color="#772EBA"/>
+              </linearGradient>
+            </defs>
+            <ellipse cx="280" cy="286" rx="240" ry="16" fill="rgba(255,255,255,.05)"/>
+            <circle cx="138" cy="216" r="76" stroke="#2b2b30" stroke-width="5"/>
+            <circle cx="138" cy="216" r="9" fill="#55555c"/>
+            <circle cx="408" cy="216" r="76" stroke="#2b2b30" stroke-width="5"/>
+            <circle cx="408" cy="216" r="9" fill="#55555c"/>
+            <g stroke="url(#pg)" stroke-width="7" stroke-linecap="round">
+              <path d="M214 104 L254 218"/>
+              <path d="M254 218 L352 112"/>
+              <path d="M219 112 L340 106"/>
+              <path d="M138 216 L222 116"/>
+              <path d="M138 218 L254 220"/>
+              <path d="M356 108 L408 216"/>
+            </g>
+            <!-- 冰裂纹（副色区域覆盖） -->
+            <g stroke="rgba(255,255,255,.28)" stroke-width="1">
+              <path d="M232 118 l8 -9 l7 5 l10 -7"/>
+              <path d="M226 132 l10 6 l6 -8 l11 4"/>
+              <path d="M219 150 l9 -6 l8 7"/>
+              <path d="M236 168 l7 -8 l9 5 l6 -7"/>
+            </g>
+            <path d="M350 104 L368 92" stroke="url(#pg)" stroke-width="7" stroke-linecap="round"/>
+            <path d="M368 92 q14 2 12 14 q-2 12 -16 10" stroke="#2a2a2e" stroke-width="6" stroke-linecap="round"/>
+            <path d="M198 96 h34" stroke="#2a2a2e" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="254" cy="220" r="17" stroke="#c9ccd0" stroke-width="5"/>
+            <path d="M254 220 L282 236" stroke="#b9bcc0" stroke-width="6" stroke-linecap="round"/>
+            <text x="288" y="94" fill="rgba(255,255,255,.85)" font-size="13" font-family="Arial" font-weight="bold" letter-spacing="2">QUICK PRO</text>
+            <text x="236" y="70" fill="rgba(255,255,255,.28)" font-size="10" font-family="Arial" letter-spacing="3">ER:ONE</text>
+          </svg>
+        </div>
+        <div class="wm">游戏开发中，均为实机表现</div>
+        <span class="anno" style="left:26px;top:24px;">8</span>
+        <span class="anno" style="left:26px;top:60px;">9</span>
+        <span class="anno" style="left:26px;bottom:70px;">10</span>
+      </div>
+    </div>
+  </div>
+  <div class="legend"><h3>标注对照（S2 涂装工坊）</h3><ol>
+    <li><b>1</b><em>板块标题</em>：「涂装工坊」大字 + 红斜杠车标（QUICK PRO | ER:ONE）</li>
+    <li><b>2</b><em>三标签页</em>：分色设计 / 颜色与漆面（选中）/ 车标 LOGO</li>
+    <li><b>3</b><em>分色区域</em>：主色 / 中段 / 副色（选中）/ LOGO 四分区 + 「交换主副色」按钮</li>
+    <li><b>4</b><em>取色器</em>：「取色」按钮 + HEX 色值输入框（#772EBA）</li>
+    <li><b>5</b><em>预设色卡</em>：2 行 × 12 = 24 个圆形色卡</li>
+    <li><b>6</b><em>漆料</em>：纯色漆 / 冰裂（选中）/ 变色龙</li>
+    <li><b>7</b><em>漆面质感</em>：亮光（选中）/ 珠光 / 金属 / 哑光 + 「同步各区漆面」</li>
+    <li><b>8</b><em>三分区渐变预览</em>：主色藏蓝（头管侧）→ 中段橙红 → 副色亮紫，平滑过渡无硬边</li>
+    <li><b>9</b><em>冰裂纹理</em>：副色区域呈细密冰裂纹质感（配 BOA 级细节的高光亮面）</li>
+    <li><b>10</b><span class="inf">（滑杆为推断项）「分色设计」标签页内含：双拼/三拼、渐变范围、分色位置、两条分界线角度独立调整。调完保存即可骑上路。</span></li>
+  </ol></div>
+</section>
+
+<!-- ================= S3 赛道内改装 ================= -->
+<section class="screen" id="s3">
+  <div class="frame">
+    <div class="s3wrap">
+      <div class="s3top">
+        <div class="lg">
+          <span class="e">L</span>
+          <span class="t"><b>LOGAN</b><span>CYCLING CLUB</span></span>
+        </div>
+        <div class="mid">赛 道</div>
+        <div class="rt">
+          <span class="icotog">🔊</span><span class="icotog">⛶</span>
+          <span class="wsel">晴日</span>
+          <div class="switches">
+            <span class="btn">整套</span><span class="btn on">换前轮</span><span class="btn">换后轮</span>
+          </div>
+        </div>
+        <span class="anno" style="left:70px;top:-8px;">1</span>
+        <span class="anno" style="right:120px;top:-8px;">2</span>
+      </div>
+      <div class="s3mid">
+        <div class="lcol">
+          <div class="wh">
+            <div class="tp"><span class="b">ZIPP</span><span class="idx">12 / 17</span></div>
+            <h2>454 NSW</h2>
+            <div class="feat"><b>高框 · 侧风操控</b><span>53–58 MM</span></div>
+            <div class="rw">后轮 <b>MAX 50</b></div>
+          </div>
+          <div class="cmp">
+            <h3>试装对比</h3>
+            <div class="rw2"><span class="nm">气动</span><span class="tr"><i style="width:97%"></i></span><span class="vl">97</span><span class="df up">+1</span></div>
+            <div class="rw2"><span class="nm">轻量</span><span class="tr"><i style="width:88%"></i></span><span class="vl">88</span><span class="df eq">0</span></div>
+            <div class="rw2"><span class="nm">刚性</span><span class="tr"><i style="width:94%"></i></span><span class="vl">94</span><span class="df dn">-1</span></div>
+            <div class="rw2"><span class="nm">操控</span><span class="tr"><i style="width:93%"></i></span><span class="vl">93</span><span class="df up">+2</span></div>
+            <div class="rw2"><span class="nm">舒适</span><span class="tr"><i style="width:85%"></i></span><span class="vl">85</span><span class="df up">+1</span></div>
+          </div>
+          <span class="anno" style="right:8px;top:12px;">3</span>
+          <span class="anno" style="right:8px;top:200px;">4</span>
+        </div>
+        <div class="cc">
+          <div class="bike-stage">
+            <svg viewBox="0 0 560 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="280" cy="286" rx="250" ry="18" fill="rgba(255,255,255,.04)"/>
+              <radialGradient id="neon"><stop offset="0" stop-color="#3a2a55"/><stop offset="1" stop-color="#0b0b0f"/></radialGradient>
+              <rect x="0" y="0" width="560" height="320" fill="url(#neon)"/>
+              <circle cx="138" cy="216" r="76" stroke="#26262b" stroke-width="5"/>
+              <circle cx="138" cy="216" r="9" fill="#55555c"/>
+              <!-- 前轮：ZIPP 454 NSW 特写姿态 -->
+              <circle cx="408" cy="216" r="76" stroke="#c9ccd0" stroke-width="6"/>
+              <circle cx="408" cy="216" r="66" stroke="rgba(201,204,208,.25)" stroke-width="2"/>
+              <circle cx="408" cy="216" r="10" fill="#9a9da1"/>
+              <text x="396" y="140" fill="rgba(255,255,255,.55)" font-size="12" font-family="Arial" font-weight="bold" transform="rotate(90 396 140)">ZIPP</text>
+              <g stroke="#3c3546" stroke-width="7" stroke-linecap="round">
+                <path d="M214 104 L254 218"/><path d="M254 218 L352 112"/><path d="M219 112 L340 106"/>
+                <path d="M138 216 L222 116"/><path d="M138 218 L254 220"/><path d="M356 108 L408 216"/>
+              </g>
+              <path d="M350 104 L368 92" stroke="#3c3546" stroke-width="7" stroke-linecap="round"/>
+              <path d="M368 92 q14 2 12 14 q-2 12 -16 10" stroke="#2a2a2e" stroke-width="6" stroke-linecap="round"/>
+              <path d="M198 96 h34" stroke="#2a2a2e" stroke-width="6" stroke-linecap="round"/>
+              <circle cx="254" cy="220" r="17" stroke="#b9bcc0" stroke-width="5"/>
+              <text x="284" y="80" fill="rgba(255,255,255,.3)" font-size="13" font-family="Arial" font-weight="bold" letter-spacing="3">GIANT</text>
+            </svg>
+          </div>
+          <span class="anno" style="left:24px;bottom:18px;">5</span>
+        </div>
+        <div class="rcol">
+          <h3>轮组改装</h3>
+          <div class="krow"><span>前轮</span><b>454 <span style="color:var(--dim);font-weight:400">53–58 mm</span></b></div>
+          <div class="krow"><span>后轮</span><b>MAX 50 <span style="color:var(--dim);font-weight:400">50 mm</span></b></div>
+          <div class="krow open"><span>侧风稳定性</span><span class="dd">高</span></div>
+          <div class="ownrow"><span>已拥有</span><button class="btn mix">混搭轮组</button></div>
+          <div class="note">已拥有的整车均可安装</div>
+          <span class="anno" style="right:8px;top:44px;">6</span>
+          <span class="anno" style="right:8px;bottom:40px;">7</span>
+        </div>
+      </div>
+      <div class="s3bot">
+        <span class="escbtn"><kbd>Esc</kbd>返回赛道</span>
+        <div class="selcard"><span>前轮 / 53–58 mm</span><b>ZIPP 454 NSW</b></div>
+        <div class="wheelstrip">
+          <span class="wcard" style="opacity:.45"><span class="th"></span><span>Firecrest…</span></span>
+          <span class="wcard on"><span class="th"></span><span>Zipp 53-58<br>454 NSW</span></span>
+          <span class="wcard"><span class="th"></span><span>NOVATEC 40<br>R6 ULTRA</span></span>
+          <span class="wcard"><span class="th"></span><span>Vision Metron<br>60 SL</span></span>
+          <span class="wcard"><span class="th"></span><span>ENVE SES 4.7</span></span>
+          <span class="parr">›</span>
+        </div>
+        <div class="cats"><span class="c">整车</span><span class="c on">轮组</span><span class="c">套件</span><span class="c">车把</span><span class="c">码表</span><span class="c">码表架</span></div>
+        <button class="btn cancelx">取消试装</button>
+        <button class="btn red install">确认安装</button>
+        <span class="anno" style="left:8px;top:-10px;">8</span>
+        <span class="anno" style="left:210px;top:-10px;">9</span>
+        <span class="anno" style="right:170px;top:-10px;">10</span>
+        <span class="anno" style="right:8px;top:-10px;">11</span>
+      </div>
+      <div class="wm" style="display:none"></div>
+    </div>
+  </div>
+  <div class="legend"><h3>标注对照（S3 赛道内改装 · 轮组）</h3><ol>
+    <li><b>1</b><em>顶栏</em>：LOGAN CYCLING CLUB 品牌 L 标 / 音量 / 全屏 / 天气下拉「晴日」</li>
+    <li><b>2</b><em>换件开关</em>：整套 | 换前轮（选中）/ 换后轮 —— 对应「前后轮可以分开选」</li>
+    <li><b>3</b><em>品牌信息区</em>：ZIPP · 序号 12/17（轮组库共 17→19 款持续扩充）· 品名 454 NSW · 特性标签「高框 · 侧风操控」· 框高 53–58 MM · 当前后轮 MAX 50</li>
+    <li><b>4</b><em>试装对比面板</em>：五维属性（气动/轻量/刚性/操控/舒适）横条 + 数值 + 试装差值（绿+/红-）</li>
+    <li><b>5</b><em>3D 视图</em>：前轮特写，紫黑渐变 Giant 车架 + 选中的 ZIPP 454 NSW 碳刀，暗调车店霓虹背景</li>
+    <li><b>6</b><em>改装参数面板</em>：前轮/后轮框高、侧风稳定性（高·下拉）、混搭轮组入口</li>
+    <li><b>7</b><em>所有权提示</em>：「已拥有的整车均可安装」</li>
+    <li><b>8</b><em>返回</em>：Esc 返回赛道</li>
+    <li><b>9</b><em>选中信息卡</em>：紫色竖条 + 前轮 / 53–58 mm / ZIPP 454 NSW</li>
+    <li><b>10</b><em>轮组横滑卡带</em>：Firecrest / Zipp 454 NSW（选中态：白底卡 + 红色下划线）/ NOVATEC 40 R6 ULTRA / Vision Metron 60 SL / ENVE SES 4.7 + 右翻页箭头</li>
+    <li><b>11</b><em>底部导航与操作</em>：六分类（整车/轮组[选中]/套件/车把/码表/码表架）+ 取消试装（黑）/ 确认安装（红）</li>
+  </ol></div>
+</section>
+
+<!-- ================= S4 骑行 HUD ================= -->
+<section class="screen" id="s4">
+  <div class="frame">
+    <div class="s4">
+      <!-- 第一人称实机场景：林荫公路 · 透视路面 · 弯把与码表 -->
+      <svg class="scene" viewBox="0 0 1400 640" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#b7d3e6"/><stop offset="1" stop-color="#e9f1ee"/>
+          </linearGradient>
+          <linearGradient id="asphalt" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#7a7e80"/><stop offset="1" stop-color="#43464a"/>
+          </linearGradient>
+          <linearGradient id="vig" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="rgba(0,0,0,.12)"/><stop offset=".4" stop-color="rgba(0,0,0,0)"/><stop offset="1" stop-color="rgba(0,0,0,.32)"/>
+          </linearGradient>
+          <linearGradient id="computerScr" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#dfe9dc"/><stop offset="1" stop-color="#c3d2c2"/>
+          </linearGradient>
+          <g id="tree">
+            <rect x="-6" y="0" width="12" height="46" fill="#4a3a2c"/>
+            <ellipse cx="0" cy="-16" rx="42" ry="34" fill="#3e6140"/>
+            <ellipse cx="-24" cy="-2" rx="30" ry="24" fill="#2f4c34"/>
+            <ellipse cx="26" cy="-4" rx="32" ry="26" fill="#53794c"/>
+            <ellipse cx="2" cy="-34" rx="26" ry="20" fill="#4a7048"/>
+          </g>
+          <g id="sunfl">
+            <rect x="-1.6" y="0" width="3.2" height="26" fill="#3d5c33"/>
+            <circle cx="0" cy="0" r="9" fill="#f2c231"/>
+            <circle cx="0" cy="0" r="4.2" fill="#5a3d1e"/>
+          </g>
+        </defs>
+        <!-- 天空 -->
+        <rect width="1400" height="330" fill="url(#sky)"/>
+        <circle cx="1050" cy="80" r="150" fill="rgba(255,255,255,.35)"/>
+        <!-- 远山 -->
+        <path d="M0 300 L120 252 L260 286 L400 236 L560 282 L720 250 L880 288 L1040 244 L1200 280 L1400 250 L1400 330 L0 330 Z" fill="#a4b8a8"/>
+        <path d="M0 318 L180 286 L360 312 L520 278 L700 310 L900 282 L1120 314 L1400 290 L1400 340 L0 340 Z" fill="#87a189"/>
+        <!-- 中景密林带 -->
+        <path d="M0 340 C160 300 260 336 420 316 C560 300 640 330 800 314 C960 298 1100 330 1400 308 L1400 380 L0 380 Z" fill="#54734e"/>
+        <path d="M0 356 C200 330 340 356 520 342 C700 330 860 352 1040 340 C1200 330 1300 348 1400 342 L1400 400 L0 400 Z" fill="#44613f"/>
+        <!-- 草地 -->
+        <rect y="372" width="1400" height="268" fill="#6f9159"/>
+        <rect y="372" width="1400" height="14" fill="#7ea35f"/>
+        <!-- 道路（透视） -->
+        <polygon points="586,378 814,378 1190,640 210,640" fill="url(#asphalt)"/>
+        <!-- 路缘白线 -->
+        <polygon points="586,378 596,378 252,640 210,640" fill="#d8dcd8"/>
+        <polygon points="804,378 814,378 1190,640 1148,640" fill="#d8dcd8"/>
+        <!-- 两侧绿色非机动车道 -->
+        <polygon points="596,378 604,378 292,640 252,640" fill="#5e8a63"/>
+        <polygon points="796,378 804,378 1148,640 1108,640" fill="#5e8a63"/>
+        <!-- 中央黄色分道线（近大远小） -->
+        <g fill="#e5c53a">
+          <polygon points="699,384 701,384 701,392 699,392"/>
+          <polygon points="698,398 702,398 702,410 698,410"/>
+          <polygon points="697,420 703,420 703,438 697,438"/>
+          <polygon points="695,452 705,452 705,480 695,480"/>
+          <polygon points="692,502 708,502 708,544 692,544"/>
+          <polygon points="688,574 712,574 712,640 688,640"/>
+        </g>
+        <!-- 路面横向微纹理 -->
+        <g stroke="rgba(255,255,255,.05)" stroke-width="2">
+          <line x1="520" y1="430" x2="880" y2="430"/>
+          <line x1="470" y1="490" x2="930" y2="490"/>
+          <line x1="380" y1="570" x2="1020" y2="570"/>
+        </g>
+        <!-- 两侧树木：由远及近 -->
+        <g>
+          <use href="#tree" transform="translate(520,376) scale(.22)"/>
+          <use href="#tree" transform="translate(880,376) scale(.22)"/>
+          <use href="#tree" transform="translate(480,386) scale(.32)"/>
+          <use href="#tree" transform="translate(922,386) scale(.32)"/>
+          <use href="#tree" transform="translate(420,400) scale(.46)"/>
+          <use href="#tree" transform="translate(986,400) scale(.46)"/>
+          <use href="#tree" transform="translate(340,424) scale(.66)"/>
+          <use href="#tree" transform="translate(1074,424) scale(.66)"/>
+          <use href="#tree" transform="translate(228,460) scale(.95)"/>
+          <use href="#tree" transform="translate(1196,460) scale(.95)"/>
+          <use href="#tree" transform="translate(70,512) scale(1.4)"/>
+          <use href="#tree" transform="translate(1360,512) scale(1.4)"/>
+        </g>
+        <!-- 向日葵花簇 -->
+        <g>
+          <use href="#sunfl" transform="translate(556,392) scale(.3)"/>
+          <use href="#sunfl" transform="translate(544,398) scale(.34)"/>
+          <use href="#sunfl" transform="translate(852,392) scale(.3)"/>
+          <use href="#sunfl" transform="translate(866,400) scale(.36)"/>
+          <use href="#sunfl" transform="translate(500,418) scale(.5)"/>
+          <use href="#sunfl" transform="translate(486,430) scale(.55)"/>
+          <use href="#sunfl" transform="translate(516,428) scale(.48)"/>
+          <use href="#sunfl" transform="translate(910,418) scale(.5)"/>
+          <use href="#sunfl" transform="translate(930,432) scale(.56)"/>
+          <use href="#sunfl" transform="translate(896,430) scale(.5)"/>
+          <use href="#sunfl" transform="translate(400,470) scale(.85)"/>
+          <use href="#sunfl" transform="translate(372,486) scale(.95)"/>
+          <use href="#sunfl" transform="translate(424,492) scale(.8)"/>
+          <use href="#sunfl" transform="translate(1020,470) scale(.85)"/>
+          <use href="#sunfl" transform="translate(1052,488) scale(.95)"/>
+          <use href="#sunfl" transform="translate(998,494) scale(.8)"/>
+          <use href="#sunfl" transform="translate(188,548) scale(1.35)"/>
+          <use href="#sunfl" transform="translate(146,570) scale(1.5)"/>
+          <use href="#sunfl" transform="translate(238,580) scale(1.3)"/>
+          <use href="#sunfl" transform="translate(1240,548) scale(1.35)"/>
+          <use href="#sunfl" transform="translate(1288,572) scale(1.5)"/>
+          <use href="#sunfl" transform="translate(1188,584) scale(1.3)"/>
+        </g>
+        <!-- 近景速度线（两侧动感） -->
+        <g stroke="rgba(255,255,255,.16)" stroke-linecap="round">
+          <line x1="30" y1="640" x2="150" y2="470" stroke-width="5"/>
+          <line x1="120" y1="640" x2="230" y2="492" stroke-width="3"/>
+          <line x1="1370" y1="640" x2="1250" y2="470" stroke-width="5"/>
+          <line x1="1280" y1="640" x2="1170" y2="492" stroke-width="3"/>
+        </g>
+        <!-- 第一人称：公路弯把 + 手变 -->
+        <g transform="translate(0,40)">
+          <!-- 把立与前伸 -->
+          <path d="M700 640 L700 596" stroke="#1c1d20" stroke-width="26" stroke-linecap="round"/>
+          <rect x="676" y="586" width="48" height="18" rx="7" fill="#2b2c30"/>
+          <circle cx="700" cy="592" r="7" fill="#54565c"/>
+          <!-- 左右把横与下垂弯把 -->
+          <path d="M700 592 L472 566 Q428 560 414 588 L396 640" fill="none" stroke="#17181b" stroke-width="24" stroke-linecap="round"/>
+          <path d="M700 592 L928 566 Q972 560 986 588 L1004 640" fill="none" stroke="#17181b" stroke-width="24" stroke-linecap="round"/>
+          <!-- 把带缠绕斜纹 -->
+          <g stroke="rgba(255,255,255,.09)" stroke-width="3">
+            <path d="M470 556 l6 22"/><path d="M448 552 l6 24"/><path d="M426 556 l10 22"/>
+            <path d="M930 556 l-6 22"/><path d="M952 552 l-6 24"/><path d="M974 556 l-10 22"/>
+          </g>
+          <!-- 手变头（左右） -->
+          <g>
+            <path d="M462 522 q-16 4 -14 22 l4 26 q2 12 16 10 l16 -4 q12 -4 10 -18 l-6 -26 q-2 -12 -16 -10 Z" fill="#26272b"/>
+            <path d="M462 522 q-16 4 -14 22 l4 26 q2 12 16 10 l6 -2 l-14 -44 Z" fill="#3a3b41"/>
+            <path d="M452 566 q-6 26 6 44" fill="none" stroke="#101114" stroke-width="9" stroke-linecap="round"/>
+            <path d="M938 522 q16 4 14 22 l-4 26 q-2 12 -16 10 l-16 -4 q-12 -4 -10 -18 l6 -26 q2 -12 16 -10 Z" fill="#26272b"/>
+            <path d="M938 522 q16 4 14 22 l-4 26 q-2 12 -16 10 l-6 -2 l14 -44 Z" fill="#3a3b41"/>
+            <path d="M948 566 q6 26 -6 44" fill="none" stroke="#101114" stroke-width="9" stroke-linecap="round"/>
+          </g>
+        </g>
+        <!-- 晕影 -->
+        <rect width="1400" height="640" fill="url(#vig)"/>
+      </svg>
+
+      <!-- 左上：名次 / 计时 / 攻防 -->
+      <div class="hud-rank">
+        <div class="rkwrap">
+          <div class="sl"><i></i><i></i></div>
+          <div class="rk"><b>1</b><span>/ 12</span></div>
+        </div>
+        <div class="tm hud-card">⏱ 11:22.1</div><br>
+        <div class="gap hud-card">
+          <span class="pos"></span>前车 —<span class="pos me"></span>后车 <em>4.6s</em> 领骑破风
+        </div>
+        <span class="anno" style="left:-10px;top:26px;">1</span>
+        <span class="anno" style="left:-10px;bottom:-6px;">2</span>
+      </div>
+
+      <!-- 右上：环境 -->
+      <div class="hud-env hud-card">
+        <span>☀ <b>晴日</b></span><span class="sep">|</span>
+        <span>侧风 <b>2.1</b> m/s</span><span class="sep">|</span>
+        <span>14:32</span>
+        <span class="anno" style="left:-10px;top:-4px;">3</span>
+      </div>
+
+      <!-- 中上：迷你赛道图 -->
+      <div class="hud-map hud-card">
+        <svg width="196" height="128" viewBox="0 0 196 128" fill="none">
+          <path d="M36 96 C14 74 22 38 58 26 C98 12 152 16 170 46 C186 74 166 102 130 110 C92 118 52 118 36 96 Z" stroke="rgba(255,255,255,.32)" stroke-width="7"/>
+          <path d="M36 96 C14 74 22 38 58 26 C98 12 152 16 170 46 C186 74 166 102 130 110 C92 118 52 118 36 96 Z" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+          <path d="M58 26 C98 12 152 16 170 46 C182 66 172 90 150 102" stroke="#e0342b" stroke-width="4" stroke-linecap="round"/>
+          <g>
+            <rect x="46" y="18" width="10" height="10" fill="#fff"/>
+            <path d="M46 18h5v5h-5zM51 23h5v5h-5z" fill="#111"/>
+          </g>
+          <g transform="translate(150,44) rotate(38)">
+            <path d="M0 -9 L14 0 L0 9 L4 0 Z" fill="#e0342b" stroke="#fff" stroke-width="1.4"/>
+          </g>
+          <circle cx="64" cy="24" r="4" fill="#8fb8e8" stroke="#fff" stroke-width="1.2"/>
+        </svg>
+        <div class="cap">小川藏线 · 赛段 2/4</div>
+        <span class="anno" style="left:-10px;top:8px;">4</span>
+      </div>
+
+      <!-- 底部：踏频功率 / 速度表 / 能量心率 -->
+      <div class="hud-dash">
+        <div class="hud-side hud-card">
+          <div class="big"><b>92</b><span>RPM</span></div>
+          <div class="tag">领 骑</div>
+          <div class="vline"></div>
+          <div class="sm"><span>功率</span><b>286 W</b></div>
+          <div class="sm"><span>坡度</span><b>0%</b></div>
+          <span class="anno" style="left:-10px;top:14px;">5</span>
+        </div>
+        <div class="gauge">
+          <svg viewBox="0 0 232 180">
+            <circle cx="116" cy="92" r="86" fill="rgba(8,10,12,.78)" stroke="rgba(255,255,255,.14)" stroke-width="1.5"/>
+            <circle cx="116" cy="92" r="86" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="1" transform="translate(0,-3)"/>
+            <g id="spTicks"></g>
+            <path id="spBase" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="7" stroke-linecap="round"/>
+            <path id="spArc" fill="none" stroke="#e0342b" stroke-width="7" stroke-linecap="round"/>
+            <line id="spNeedle" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="116" cy="92" r="7" fill="#fff"/>
+            <circle cx="116" cy="92" r="12" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1"/>
+          </svg>
+          <div class="num"><b>49</b><span>KM/H</span></div>
+          <span class="anno" style="left:-6px;top:16px;">6</span>
+        </div>
+        <div class="hud-side hud-card">
+          <div class="energy">
+            <div class="bar"><i></i></div>
+            <div class="lb"><span>⚡ 能量</span><b>100%</b></div>
+          </div>
+          <div class="vline"></div>
+          <div class="sm"><span>心率</span><b>142 bpm</b></div>
+          <div class="sm"><span>已骑行</span><b>12.4 km</b></div>
+          <span class="anno" style="right:-10px;top:14px;">7</span>
+        </div>
+      </div>
+      <span class="anno" style="left:50%;bottom:190px;transform:translateX(-50%);">8</span>
+      <div class="wm" style="left:24px;transform:none;">游戏开发中，均为实机表现</div>
+    </div>
+  </div>
+  <div class="legend"><h3>标注对照（S4 骑行 HUD · 第一人称）</h3><ol>
+    <li><b>1</b><em>名次与计时</em>：双红斜杠 + 斜体大字名次 1/12 + 黑底磨砂计时卡 11:22.1（等宽数字）</li>
+    <li><b>2</b><em>攻防提示</em>：蓝点（前车）/红点（我）+「后车 4.6s 领骑破风」，金色时间差</li>
+    <li><b>3</b><em>环境信息</em>：晴日 / 侧风 2.1 m/s / 时刻，与赛道内改装的天气选择联动</li>
+    <li><b>4</b><em>迷你赛道图</em>：磨砂卡 + 赛道白描边（带厚度）+ 红色已行进路线 + 起终点方格旗 + 红色行进箭头 + 蓝色对手点位 + 赛段标注</li>
+    <li><b>5</b><em>左侧数据卡</em>：踏频 92 RPM（斜体大数）+ 领骑状态 + 功率 286 W + 坡度 0%</li>
+    <li><b>6</b><em>速度表盘</em>：黑底圆形仪表 + 240° 刻度环（细分刻度 + 每 20 大刻度数字）+ 红色已走弧 + 白指针指向 49 + 中央大字 49 KM/H</li>
+    <li><b>7</b><em>右侧数据卡</em>：能量条（渐变红 100%）+ 心率 142 bpm + 已骑行 12.4 km</li>
+    <li><b>8</b><em>第一人称视角</em>：公路弯把（把带缠绕纹）+ 左右手变头与刹把；场景为透视林荫公路：黄色分道线近大远小、路缘白线、两侧绿树与向日葵花簇、速度线与晕影</li>
+    <li><b>附</b><span class="inf">手感与互动设定：摇车左右摆动、下坡风噪、松脚花鼓棘轮声、低头看码表动作；竞速外含踢人/扔水壶/摔车扶车互动。</span></li>
+  </ol></div>
+</section>
+
+<script>
+  document.querySelectorAll('.tabs button[data-s]').forEach(function(b){
+    b.onclick = function(){
+      document.querySelectorAll('.tabs button[data-s]').forEach(function(x){x.classList.remove('on');});
+      b.classList.add('on');
+      document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('on');});
+      document.getElementById(b.dataset.s).classList.add('on');
+    };
+  });
+  document.getElementById('annochk').onchange = function(e){
+    document.body.classList.toggle('show-anno', e.target.checked);
+  };
+
+  /* ===== S4 速度表：刻度环 / 红弧 / 指针（240°，0–120 km/h） ===== */
+  (function buildGauge(){
+    var cx=116, cy=92, NS='http://www.w3.org/2000/svg';
+    function pt(r,deg){ var a=deg*Math.PI/180; return [cx+r*Math.sin(a), cy-r*Math.cos(a)]; }
+    function theta(v){ return -120 + 2*v; }
+    function arcPath(r,d1,d2){
+      var p1=pt(r,d1), p2=pt(r,d2);
+      return 'M '+p1[0].toFixed(2)+' '+p1[1].toFixed(2)+' A '+r+' '+r+' 0 '+((d2-d1)>180?1:0)+' 1 '+p2[0].toFixed(2)+' '+p2[1].toFixed(2);
+    }
+    var ticks=document.getElementById('spTicks');
+    if(!ticks) return;
+    for(var v=0; v<=120; v+=5){
+      var big=(v%20===0), t=theta(v);
+      var a=pt(big?66:70,t), b=pt(big?76:74,t);
+      var ln=document.createElementNS(NS,'line');
+      ln.setAttribute('x1',a[0]); ln.setAttribute('y1',a[1]);
+      ln.setAttribute('x2',b[0]); ln.setAttribute('y2',b[1]);
+      ln.setAttribute('stroke', big?'#ffffff':'rgba(255,255,255,.38)');
+      ln.setAttribute('stroke-width', big?2.4:1.4);
+      ticks.appendChild(ln);
+      if(big){
+        var p=pt(50,t), tx=document.createElementNS(NS,'text');
+        tx.setAttribute('x',p[0]); tx.setAttribute('y',p[1]);
+        tx.setAttribute('text-anchor','middle'); tx.setAttribute('dominant-baseline','central');
+        tx.setAttribute('fill','rgba(255,255,255,.72)');
+        tx.setAttribute('font-size','10'); tx.setAttribute('font-family','Arial, sans-serif');
+        tx.textContent=v;
+        ticks.appendChild(tx);
+      }
+    }
+    document.getElementById('spBase').setAttribute('d', arcPath(80,-120,120));
+    document.getElementById('spArc').setAttribute('d', arcPath(80,-120,theta(49)));
+    var np=pt(62,theta(49)), nd=document.getElementById('spNeedle');
+    nd.setAttribute('x1',cx); nd.setAttribute('y1',cy);
+    nd.setAttribute('x2',np[0]); nd.setAttribute('y2',np[1]);
+  })();
+</script>
+</body>
+</html>
