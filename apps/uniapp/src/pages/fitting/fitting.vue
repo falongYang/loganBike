@@ -8,6 +8,15 @@
     </view>
 
     <scroll-view scroll-y class="panel">
+      <!-- F-NEW-001 贴合 Fitting：身高/跨高 → 目标 stack/reach → 推荐 1–3 款车架 + 每款偏差徽标 -->
+      <view class="section fitting-fit" data-testid="fitting-form">
+        <view class="fit-head">
+          <text class="section-title">贴合 Fitting</text>
+          <text class="fit-head-sub">填身高 / 跨高后点「计算贴合」→ 推荐车架 + 每款偏差徽标，点击推荐直接应用</text>
+        </view>
+        <FittingPanel :current-frame-id="state.frameId" />
+      </view>
+
       <!-- F-FITTING-001 天气场景 -->
       <view class="section">
         <text class="section-title">天气场景</text>
@@ -170,6 +179,7 @@ import {
 import { WEATHERS, WEATHER_LABELS, rideWeather, setRideWeather } from '../../lib/rideEnv';
 import type { BikeController, BuildState } from '../../lib/types';
 import LbToast from '../../components/LbToast.vue';
+import FittingPanel from '../../components/FittingPanel.vue';
 import { showToast } from '../../components/toast';
 
 const FIT_MODES = ['all', 'front', 'rear'] as const;
@@ -464,6 +474,24 @@ function formatPriceDelta(value: number): string {
   font-weight: 700;
   color: var(--lb-text);
   margin-bottom: 14rpx;
+}
+
+/* F-NEW-001 贴合 Fitting */
+.fit-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-bottom: 10rpx;
+}
+
+.fit-head .section-title {
+  margin-bottom: 0;
+}
+
+.fit-head-sub {
+  font-size: 21rpx;
+  line-height: 1.5;
+  color: var(--lb-text-2);
 }
 
 .seg {

@@ -125,7 +125,7 @@ addItem('F-WORKSHOP-001', 'workshop', '车架选择', '现状', [
 ], { specRef: `${F2} L122` });
 addItem('F-WORKSHOP-002', 'workshop', '几何对比表', '现状', [
   R(/geo-table|<table\b|geometry-table|对比表/, '几何对比表')
-], { specRef: `${F2} L131`, note: '交付形态 workshop 页无任何几何参数表（旧 src/ 有）。' });
+], { specRef: `${F2} L131`, note: '现状：workshop.vue 有静态几何对比表（data-testid="geo-table" / "geo-row"），绑定 FRAMES[].geometry 的 stack/reach/headAngle/seatAngle/wheelbase；仅展示，无编辑/对比切换。' });
 addItem('F-WORKSHOP-003', 'workshop', '套件选择', '现状', [
   R(/data-testid="groupset-option"/, 'groupset-option 卡片'),
   R(/setGroupSet\(group\.id\)/, '点击切换套件'),
@@ -143,23 +143,23 @@ addItem('F-WORKSHOP-005', 'workshop', '齿比实验室', '现状', [
 addItem('F-WORKSHOP-006', 'workshop', '部件聚焦', '现状', [
   R(/data-testid="focus|@click="[^"]*\.focus\(|focus-part|focusPart\s*=/, '聚焦 UI 控件', { fileScope: workshop.rel }),
   OPT(/function focus\(part: FocusPart\)/, '场景层 focus()')
-], { specRef: `${F2} L166`, note: '场景层有 focus(part)（bikeScene.ts:1427），UI 未接入。' });
+], { specRef: `${F2} L166`, note: '场景层有 focus(part)（bikeScene.ts，约 L1973）；workshop.vue 无聚焦 UI 入口。' });
 addItem('F-WORKSHOP-007', 'workshop', '查看模式（整车/分解）', '现状', [
   R(/data-testid="view-mode|@click="[^"]*setViewMode|viewMode\s*=\s*'exploded'|查看模式/, '查看模式 UI', { fileScope: workshop.rel }),
   OPT(/function setViewMode\(nextMode: ViewMode\)/, '场景层 setViewMode()')
-], { specRef: `${F2} L175`, note: '场景层 setViewMode 存在（bikeScene.ts:1412），UI 未接入。' });
+], { specRef: `${F2} L175`, note: '场景层 setViewMode 存在（bikeScene.ts，约 L1958）；workshop.vue 无查看模式 UI 入口。' });
 addItem('F-WORKSHOP-008', 'workshop', '自动旋转', '现状', [
   R(/auto-rotate|@click="[^"]*setAutoRotate|自动旋转/, '自动旋转 UI', { fileScope: workshop.rel }),
   OPT(/function setAutoRotate\(enabled: boolean\)/, '场景层 setAutoRotate()')
-], { specRef: `${F2} L183`, note: '场景层 setAutoRotate 存在（bikeScene.ts:1449），UI 未接入。' });
+], { specRef: `${F2} L183`, note: '场景层 setAutoRotate 存在（bikeScene.ts，约 L1995）；workshop.vue 无自动旋转 UI 入口。' });
 addItem('F-WORKSHOP-009', 'workshop', '摄影 PNG', '现状', [
   R(/data-testid="snapshot|@click="[^"]*snapshot|摄影|export-png|toDataURL/, '快照按钮 UI', { fileScope: workshop.rel }),
   OPT(/function snapshot\(\): string/, '场景层 snapshot()')
-], { specRef: `${F2} L188`, note: '场景层 snapshot() 返回 canvas.toDataURL("image/png")（bikeScene.ts:1652-1657），UI 未接入。' });
+], { specRef: `${F2} L188`, note: '场景层 snapshot() 返回 canvas.toDataURL("image/png")（bikeScene.ts，约 L2248）；workshop.vue 无快照/摄影 UI 入口。' });
 addItem('F-WORKSHOP-010', 'workshop', '方案保存入口', '现状', [
-  R(/@click="[^"]*saveBuild|data-testid="save|保存方案|save-slot/, '保存按钮 UI', { fileScope: workshop.rel }),
+  R(/data-testid="garage-save"|@click="[^"]*(saveGarage|saveBuild)|data-testid="save-slot/, '保存按钮 UI', { fileScope: workshop.rel }),
   OPT(/saveBuild\(name\?: string\): SavedBuild/, 'store.saveBuild()')
-], { specRef: `${F2} L196`, note: 'store.saveBuild 存在（lib/store.ts），workshop 页无任何保存入口按钮。' });
+], { specRef: `${F2} L196`, note: '现状：workshop.vue 行动条「保存车库」按钮（garage-save → saveGarage）调用 appStore.saveBuild()；store.saveBuild 支持可选 name。无命名输入框（见 F-DATA-003）。' });
 
 addItem('F-PAINT-001', 'paint', '三页签', '现状', [
   R(/paint-tabs|paint-tab\b|paintTab\s*=|page-tab|data-testid="paint-tab/, '涂装三页签')
@@ -180,8 +180,9 @@ addItem('F-PAINT-005', 'paint', '分拼设计', '现状', [
   OPT(/type SplitMode/, 'SplitMode 类型')
 ], { specRef: `${F2} L242`, note: 'types.ts:9 有 SplitMode 类型，但 paint.vue 无任何分拼 UI。' });
 addItem('F-PAINT-006', 'paint', '漆料与漆面', '现状', [
-  R(/data-testid="paint-material|data-testid="paint-finish|漆面|漆料|material-option|finish-option|@click="[^"]*applyMaterial|@click="[^"]*applyFinish/, '漆料/漆面选择 UI', { fileScope: paint.rel })
-], { specRef: `${F2} L251`, note: '场景层 applyPaint 支持 material/finish（bikeScene.ts:1233+），UI 未暴露。' });
+  R(/data-testid="paint-(material|finish)|material-option|finish-option|@click="[^"]*(applyMaterial|applyFinish|setMaterial|setFinish)|@change="[^"]*(material|finish)/, '漆料/漆面选择 UI', { fileScope: paint.rel }),
+  OPT(/export type PaintMaterial|export type PaintFinish|function applyPaint\(paintConfig: PaintConfig\)/, '数据模型/场景层 applyPaint 支持 material/finish')
+], { specRef: `${F2} L251`, note: '旧探针被"漆面微调"标题文案误命中 present。现状：paint.vue 只有渐变强度/分色角度两个滑块（setGradient/setAngle），无 material/finish 选择 UI；数据模型 PaintMaterial/PaintFinish（types.ts:7-8）与场景层 applyPaint（bikeScene.ts:1763）支持 material/finish，故为 partial。' });
 addItem('F-PAINT-007', 'paint', 'LOGO 独立着色', '现状', [
   R(/data-testid="paint-logo|logo-zone|@click="[^"]*applyLogo|logo\s*=\s*\{/, 'LOGO 独立着色 UI', { fileScope: paint.rel }),
   OPT(/PaintZone = 'primary' \| 'secondary' \| 'accent' \| 'logo'/, 'PaintZone 含 logo')
@@ -189,18 +190,18 @@ addItem('F-PAINT-007', 'paint', 'LOGO 独立着色', '现状', [
 addItem('F-PAINT-008', 'paint', '交换主副色 / 重置涂装', '现状', [
   R(/@click="[^"]*swapPrimarySecondary/, '交换主副色按钮', { fileScope: paint.rel }),
   R(/data-testid="paint-reset"/, '重置涂装按钮')
-], { specRef: `${F2} L264`, note: 'resetPaint 按钮存在（paint.vue:39）；swapPrimarySecondary 仅在 store 中，无 UI 按钮。' });
+], { specRef: `${F2} L264`, note: 'resetPaint 按钮存在（paint.vue「恢复默认」data-testid="paint-reset" @click="resetPaint"）；swapPrimarySecondary 仅在 store 中，无 UI 按钮。' });
 
 addItem('F-FITTING-001', 'fitting', '天气场景', '现状', [
-  R(/@click="[^"]*setRideWeather|data-testid="weather|weather-option|data-testid="ride-weather/, '天气切换 UI'),
+  R(/@click="[^"]*(onWeather|setRideWeather)|data-testid="`?fitting-weather-|data-testid="(weather|ride-weather)|weather-option/, '天气切换 UI'),
   OPT(/RIDE_WEATHER_PRESETS/, '场景层天气预设')
-], { specRef: `${F2} L273`, note: 'RIDE_WEATHER_PRESETS 在 bikeScene.ts:862，fitting 页无天气 UI。' });
+], { specRef: `${F2} L273`, note: '现状：fitting.vue 有天气场景切换（:data-testid="`fitting-weather-${w}`"、@click="onWeather(w)"）；onWeather 调 rideEnv.setRideWeather 并 bike.setRideWeather?.(next)。场景层天气预设/渲染存在。' });
 addItem('F-FITTING-002', 'fitting', '试装模式与分类', '现状', [
   R(/data-testid="(fitting|trial|part|accessory|category)|@click/, 'fitting 页交互元素', { fileScope: fitting.rel })
-], { specRef: `${F2} L281`, note: 'fitting.vue 为占位页（无 @click / data-testid 交互，仅文本）。' });
+], { specRef: `${F2} L281`, note: '现状：fitting.vue 有安装方式（fit-mode-${m} → onFitMode）与试装分类（fit-category-${c} → onCategory）切换，onPick 按分类/安装方式调用 appStore.setFrame/setWheel/setGroupSet；原"占位页"说明已过时。探针保留既有宽松 @click 匹配。' });
 addItem('F-FITTING-003', 'fitting', '配件卡带', '现状', [
-  R(/accessory|配件卡|PART_CATALOG|accesory/i, '配件数据/卡带')
-], { specRef: `${F2} L294` });
+  R(/data-testid="fitting-carousel"|data-testid="`?fit-item-|@click="onPick\(item\)/, '配件数据/卡带 UI')
+], { specRef: `${F2} L294`, note: '现状：carouselItems 由 FRAMES/WHEELSETS/GROUPSETS 生成，fitting-carousel / fit-item-* 卡片绑定，onPick(item) 写 appStore。' });
 addItem('F-FITTING-004', 'fitting', '试装差值对比', '现状', [
   R(/trial-delta|差值|pendingBuild|trialBuild|deltaPanel|试装对比/, '试装差值')
 ], { specRef: `${F2} L302` });
@@ -209,31 +210,31 @@ addItem('F-FITTING-005', 'fitting', '确认 / 取消 / Esc', '现状', [
 ], { specRef: `${F2} L311` });
 addItem('F-FITTING-006', 'fitting', '当前配置与侧风', '现状', [
   R(/data-testid="fitting-|current-config|当前配置|wind-panel/, '当前配置/侧风面板', { fileScope: fitting.rel })
-], { specRef: `${F2} L324`, note: 'fitting 页只有占位文案，无当前配置面板。' });
+], { specRef: `${F2} L324`, note: '现状：fitting.vue 有「当前配置」面板（data-testid="fitting-config" / config-*），绑定 configLines（车架/套件/前后轮/侧风稳定性），侧风取当前安装方式对应轮组；fitting-label 随分类/方式变化。' });
 
 addItem('F-HUD-001', 'hud', '开始 / 结束试骑', '现状', [
-  R(/@click="[^"]*(startRide|stopRide|endRide|setRideMode)|data-testid="ride-(start|toggle|end)/, '试骑开始/结束 UI', { fileScope: hud.rel }),
+  R(/@click="[^"]*(toggleRide|startRide|stopRide|endRide|setRideMode)|data-testid="(hud-toggle|ride-(start|toggle|end))/, '试骑开始/结束 UI', { fileScope: hud.rel }),
   OPT(/setRideMode\(on: boolean\)/, '场景层 setRideMode/rideTick')
-], { specRef: `${F2} L334`, note: 'bikeScene 有 setRideMode/rideTick（接口），hud 页无按钮。' });
+], { specRef: `${F2} L334`, note: '现状：hud.vue 有 hud-toggle 按钮 @click="toggleRide"（切换 riding，结束时候停止录制），onShow/onHide 调 bike.setRideMode(true/false)；场景层 setRideMode/rideTick 存在。' });
 addItem('F-HUD-002', 'hud', '键盘控制与遥测', '现状', [
   R(/@keydown|keydown|addEventListener\('key/, '键盘控制处理', { fileScope: hud.rel }),
   OPT(/rideTick\(dt: number, input: RideInput\)/, '场景层 rideTick 遥测')
-], { specRef: `${F2} L344`, note: '遥测字段在场景层 rideTick 内生成（bikeScene.ts:1633+），页面未接键盘。' });
+], { specRef: `${F2} L344`, note: '现状：hud.vue 用 window.addEventListener(keydown/keyup) 处理 ArrowUp/ArrowDown/Space/KeyC/Escape，rAF 循环调 bike.rideTick(dt, keys) 并绑定 telemetry；场景层 rideTick 返回遥测。' });
 addItem('F-HUD-003', 'hud', 'HUD 数据卡', '现状', [
   R(/data-testid="hud-|class="hud-(card|rank|dash|gauge|energy)|速度|km\/h/, 'HUD 数据卡 UI', { fileScope: hud.rel }),
   OPT(/interface RideTelemetry/, 'RideTelemetry 类型')
-], { specRef: `${F2} L353`, note: 'hud.vue 为占位页（仅"规划能力"文本列表）；RideTelemetry 类型存在但与 DOM 无绑定。' });
+], { specRef: `${F2} L353`, note: '现状：hud.vue 遥测卡 data-testid="hud-telemetry"/hud-speed/hud-cadence/hud-hr/hud-power 直接绑定 telemetry（RideTelemetry），另有速度表盘/能量条/排名/地图；原"占位页"说明已过时。' });
 addItem('F-HUD-004', 'hud', '环境与侧风', '现状', [
-  R(/weather.*@click|data-testid="env|wind-panel|侧风.*@|crosswind.*hud/i, '环境/侧风面板', { fileScope: hud.rel }),
+  R(/data-testid="hud-(weather|wind|clock)|class="[^"]*env-card|wind-panel|侧风.*@|crosswind.*hud/i, '环境/侧风面板', { fileScope: hud.rel }),
   OPT(/RIDE_WEATHER_PRESETS|setRideWeather/, '场景层天气')
-], { specRef: `${F2} L363` });
+], { specRef: `${F2} L363`, note: '现状：hud.vue 有环境卡（hud-weather-text / hud-clock / hud-wind），windText 由 WEATHER_BASE_WIND[weather] + sin(envT*0.9)*0.6 计算、下限 0.2 m/s；无独立天气切换按钮（沿用改装页写入的 rideWeather）。' });
 addItem('F-HUD-005', 'hud', '骑行录制', '现状', [
   R(/new MediaRecorder|MediaRecorder\(|startRecording|data-testid="record|@click="[^"]*record/i, '录制实现（代码）', { fileScope: hud.rel })
 ], { specRef: `${F2} L369` });
 addItem('F-HUD-006', 'hud', '骑行相机', '现状', [
-  R(/@click="[^"]*setRideCamera|data-testid="ride-camera|camera-toggle/, '相机切换 UI', { fileScope: hud.rel }),
+  R(/@click="[^"]*(cycleCamera|setRideCamera)|data-testid="(hud-camera|ride-camera|camera-toggle)/, '相机切换 UI', { fileScope: hud.rel }),
   OPT(/setRideCamera\?\(i: number\)|function setRideCamera\(i: number\)/, '场景层 setRideCamera()')
-], { specRef: `${F2} L383`, note: '场景层 setRideCamera(i) 仅 2 态（rideCam % 2，bikeScene.ts:1585-1588），非规格 follow/front/firstPerson 三模式；hud 页无切换 UI。' });
+], { specRef: `${F2} L383`, note: '现状：hud.vue 有 hud-camera 按钮 @click="cycleCamera"（C 键同路径）→ bike.setRideCamera?.(camIndex)；场景 setRideCamera(i) 2 态（跟拍/侧拍，rideCam % 2），与 F-HUD-006 现状一致。AC-S.4 的三模式循环仍缺。' });
 
 addItem('F-DATA-001', 'data', '本地车库（保存/载入/删除）', '现状', [
   R(/function saveBuild|saveBuild\(name\?: string\)/, 'store.saveBuild'),
@@ -241,30 +242,30 @@ addItem('F-DATA-001', 'data', '本地车库（保存/载入/删除）', '现状'
   R(/deleteBuild/, 'store.deleteBuild'),
   R(/localStorage|STORAGE_KEY/, 'localStorage 持久化'),
   R(/data-testid="(saved|garage)|@click="[^"]*(loadBuild|deleteBuild|saveBuild)/, '车库 UI 入口', { fileScope: workshop.rel })
-], { specRef: `${F2} L390`, note: '数据层 save/load/delete/persist 在 store.ts；交付形态没有任何车库 UI 入口（无历史列表、无保存/载入/删除按钮）。' });
+], { specRef: `${F2} L390`, note: '现状：workshop.vue 有本地车库 UI：garage-save → saveGarage → appStore.saveBuild()、garage-load → loadGarage → loadBuild()、garage-delete → deleteGarage → deleteBuild()，列表绑定 getSavedBuilds()；store.ts 用 localStorage（STORAGE_KEY）。' });
 addItem('F-DATA-002', 'data', '分享链接', '现状', [
   R(/encodeBuildState/, 'share.ts encodeBuildState'),
   R(/decodeBuildState/, 'share.ts decodeBuildState'),
   R(/data-testid="(share|copy-link)|@click="[^"]*(copyShare|encodeBuildState)|分享链接/, '分享 UI 入口', { fileScope: workshop.rel })
-], { specRef: `${F2} L407`, note: 'share.ts 编解码存在但未被任何页面 import（无 UI 生成/读取链接）。' });
+], { specRef: `${F2} L407`, note: '现状：workshop.vue share-link → shareLink() 调 encodeBuildState 生成 #b= 链接并复制；App.vue onLaunch 解析 #b= 调 decodeBuildState 还原并 toast。share.ts 已被页面/入口 import。' });
 addItem('F-DATA-003', 'data', '方案命名', '现状', [
   R(/saveBuild\(name\?: string\)/, 'saveBuild(name) 参数'),
   R(/data-testid="build-name|<input[^>]*name|命名|@input="[^"]*name/, '命名输入 UI', { fileScope: workshop.rel })
-], { specRef: `${F2} L418`, note: 'saveBuild 支持可选 name 参数，但无 UI 输入框，也无方案列表。' });
+], { specRef: `${F2} L418`, note: 'store.saveBuild(name?) 支持可选 name，但 workshop/fitting 无命名输入框（无 <input>/@input），保存只用默认名；车库列表已存在但无重命名。' });
 
 // ───────────────────── §3 F-NEW-001..012 ─────────────────────
 const F3 = 'docs/spec/功能细化清单.md §3';
 addItem('F-NEW-001', 'new', 'Fitting 贴合建议', 'P0', [
   R(/FittingInput|computeFitting|FittingResult|fittingInput|calcFit/, 'Fitting 计算模型/函数（FittingInput/FittingResult/calc）'),
-  R(/@click="[^"]*(computeFit|calcFit|recommend)|data-testid="fitting-(form|calc|result)|计算贴合/, '贴合输入/计算 UI', { fileScope: fitting.rel })
-], { specRef: `${F3} L430`, testRe: /F-NEW-001|FittingInput|computeFitting|计算贴合/ });
+  R(/data-testid="fitting-(form|calc|result|height|inseam|torso|arm|recommendation)|@click="(computeFit|applyFrame\(rec\))|<FittingPanel\b/, '贴合输入/计算 UI', { fileScope: fitting.rel })
+], { specRef: `${F3} L430`, testRe: /F-NEW-001|FittingInput|computeFitting|计算贴合/, note: '现状：features/fitting.ts 提供 FittingInput/FittingResult/computeFitting/validateFittingInput；components/FittingPanel.vue 有 fitting-height/inseam/torso/arm 输入、fitting-calc → computeFit、fitting-result/recommendation → applyFrame；fitting.vue 渲染 <FittingPanel>（data-testid="fitting-form"），workshop.vue 有 fitting-entry → openFitting 入口。' });
 addItem('F-NEW-002', 'new', '组装兼容性检查', 'P0', [
   R(/CompatibilityIssue|checkCompatibility|compatib/i, 'CompatibilityIssue / 兼容性规则函数'),
-  R(/兼容性|compatibility.*@|data-testid="compat/, '兼容性提示 UI')
-], { specRef: `${F3} L441`, testRe: /F-NEW-002|CompatibilityIssue|checkCompatibility/ });
+  R(/data-testid="compat-(panel|issue|save-error)"|<CompatibilityPanel\b/, '兼容性提示 UI', { fileScope: workshop.rel })
+], { specRef: `${F3} L441`, testRe: /F-NEW-002|CompatibilityIssue|checkCompatibility/, note: '现状：features/compatibility.ts 提供 CompatibilityIssue/checkCompatibility/saveGate；components/CompatibilityPanel.vue 有 compat-panel/compat-issue；workshop.vue 渲染 <CompatibilityPanel :issues="compatibility">，并展示 compat-save-error，saveGarage 在 error 时阻止保存。旧 UI 正则裸匹配"兼容性"会被函数文件注释误命中，已收紧为真实 testid/组件标签。' });
 addItem('F-NEW-003', 'new', '方案导出（JSON/规格卡 PNG/文本清单）', 'P1', [
-  R(/exportBuild|exportJson|export-build|规格卡|watermark|navigator\.clipboard/, '导出函数/UI')
-], { specRef: `${F3} L456`, testRe: /F-NEW-003|exportBuild|exportJson/ });
+  R(/exportBuild|exportJson|export-build|export-png|data-testid="(export|resume)|@click="[^"]*export|规格卡|watermark/, '导出函数/UI')
+], { specRef: `${F3} L456`, testRe: /F-NEW-003|exportBuild|exportJson/, note: '旧探针被 workshop.vue shareLink 的 navigator.clipboard 误命中 present；实际无 JSON/规格卡 PNG/文本清单导出函数或按钮 → missing。' });
 addItem('F-NEW-004', 'new', '试骑数据对比', 'P1', [
   R(/RideResult|rideResults|成绩对比|ride-history/, 'RideResult/成绩对比')
 ], { specRef: `${F3} L468`, testRe: /F-NEW-004|RideResult/ });
@@ -293,21 +294,21 @@ addItem('F-NEW-011', 'new', '车把 / 码表 / 码表架分类开放', 'P2', [
   OPT(/cockpit/, 'cockpit 分组（3D 现有）')
 ], { specRef: `${F3} L517`, testRe: /F-NEW-011|HANDLEBARS|COMPUTERS|MOUNTS/ });
 addItem('F-NEW-012', 'new', 'HUD 成就与单圈提示', 'P2', [
-  R(/achievement|achievements|成就|milestone|badge/, '成就判定/提示')
-], { specRef: `${F3} L523`, testRe: /F-NEW-012|achievement/ });
+  R(/achievement|achievements|成就|milestone|achieve-badge|data-testid="achiev/, '成就判定/提示')
+], { specRef: `${F3} L523`, testRe: /F-NEW-012|achievement/, note: '旧探针被 fitting.vue 的 scene-badge 类名误命中 present；无成就条件/一次性提示实现 → missing。' });
 
 // ───────────────────── 视角与人物管理 §5 AC（23 项） ─────────────────────
 const AC = 'docs/spec/视角与人物管理规格.md §5';
 addItem('AC-3.1', 'ac', '跟拍机位每帧 1-exp(-dt·4) 收敛，急刹后 1.5s 稳定无过冲', '视角', [
   R(/1 - Math\.exp\(-step \* 4\)|1 - Math\.exp\(-dt[^)]*\* ?4\)/, '跟拍阻尼公式')
-], { specRef: `${AC} L232`, testRe: /AC-3\.1|Math\.exp\(-/, note: '场景层骑行跟拍阻尼公式存在（bikeScene.ts:1627 camera.position.lerp(rideCamPos, 1 - Math.exp(-step*4))）；"50→0 1.5s 稳定/无回弹"需动态实测。' });
+], { specRef: `${AC} L232`, testRe: /AC-3\.1|Math\.exp\(-/, note: '场景层骑行跟拍阻尼公式存在（bikeScene.ts，约 L2225 camera.position.lerp(rideCamPos, 1 - Math.exp(-step*4))）；"50→0 1.5s 稳定/无回弹"需动态实测。' });
 addItem('AC-3.2', 'ac', 'FOV 随速度 40°→52° 连续过渡', '视角', [
   R(/camera\.fov\s*=\s*[^;]*52|camera\.fov\s*=\s*THREE\.MathUtils\.lerp|fov\s*=\s*40\s*\+.*speed/, 'FOV 动态过渡')
-], { specRef: `${AC} L233`, testRe: /AC-3\.2|camera\.fov/, note: '相机 FOV 在构造时固定 40°（bikeScene.ts:640），全程无 fov 赋值/插值 → 缺失。' });
+], { specRef: `${AC} L233`, testRe: /AC-3\.2|camera\.fov/, note: '相机 FOV 在构造时固定 40°（bikeScene.ts，约 L1005），全程无 fov 赋值/插值 → 缺失。' });
 addItem('AC-3.3', 'ac', '摇车时镜头侧向偏摆 ≤0.3m 且与车体同频', '视角', [
   R(/camera\.position\.[xz][^\n]*(sway|rideSway)|rideCamPos\.[xz][^\n]*sway/, '镜头侧向偏摆随摇车'),
   OPT(/swayAmp/, '车体摆幅 swayAmp')
-], { specRef: `${AC} L234`, testRe: /AC-3\.3|swayAmp/, note: '仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts:1619-1620），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。' });
+], { specRef: `${AC} L234`, testRe: /AC-3\.3|swayAmp/, note: '仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts，约 L2215-2216），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。' });
 addItem('AC-3.4', 'ac', '超车镜头 1.2s 完成、20s 内不重复、reducedMotion 下不触发', '视角', [
   R(/overtake|超车|cutCamera|rideCut/, '超车镜头逻辑')
 ], { specRef: `${AC} L235`, testRe: /AC-3\.4|overtake/ });
@@ -350,7 +351,7 @@ addItem('AC-S.5', 'ac', '两种视角摄影 PNG 非空；录制中切换视角 W
 ], { specRef: `${AC} L251`, testRe: /AC-S\.5|MediaRecorder|snapshot/ });
 addItem('AC-S.6', 'ac', 'prefers-reduced-motion 时视角切换硬切（≤1 帧）', '视角', [
   R(/reducedMotion[^\n]*(setRideCamera|rideCameraMode|cameraMode|switchCamera)|视角切换[^\n]*reducedMotion/, 'reducedMotion 视角切换硬切'), OPT(/reducedMotion\s*\?\s*1\s*:|reducedMotion[^\n]*Math\.exp/, '场景层 reducedMotion 硬切（仅跟拍 lerp）')
-], { specRef: `${AC} L252`, testRe: /AC-S\.6|reducedMotion/, note: '场景层骑行跟拍 lerp 有 reducedMotion ? 1 硬切（bikeScene.ts:1627）；但三模式相机切换本身不存在。' });
+], { specRef: `${AC} L252`, testRe: /AC-S\.6|reducedMotion/, note: '场景层骑行跟拍 lerp 有 reducedMotion ? 1 硬切（bikeScene.ts，约 L2225）；但三模式相机切换本身不存在。' });
 addItem('AC-V.1', 'ac', '四个 rider 预设机位 tweenCamera 0.65s 到位，拖拽可打断', '视角', [
   R(/tweenCamera/, 'tweenCamera()'),
   R(/riderPresets|RIDE_CAMERA_PRESETS|rider-preset|riderGroup/, '四个 rider 预设机位')

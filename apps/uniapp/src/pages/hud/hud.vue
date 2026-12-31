@@ -248,11 +248,18 @@ function stopLoop(): void {
 function toggleRide(): void {
   if (!bike) return;
   riding.value = !riding.value;
-  if (!riding.value) {
-    keys.throttle = false;
-    keys.brake = false;
-    keys.sway = false;
+  keys.throttle = false;
+  keys.brake = false;
+  keys.sway = false;
+  if (riding.value) {
+    // 重新进入试骑：切回道路场景并恢复渲染/遥测循环
+    bike.setRideMode(true);
+    bike.setRideWeather?.(weather.value);
+    startLoop();
+  } else {
+    // 结束试骑：退出骑乘场景回摄影棚（否则场景停止渲染会停留在最后一帧/黑屏），并停止录制
     stopRecording();
+    bike.setRideMode(false);
   }
 }
 

@@ -5,11 +5,34 @@
     </view>
 
     <scroll-view scroll-y class="panel">
+      <!-- F-NEW-001 贴合 Fitting 入口（装车工坊侧栏顶部） -->
+      <view
+        class="fitting-entry"
+        data-testid="fitting-entry"
+        tabindex="0"
+        role="button"
+        @click="openFitting"
+        @keydown.enter="openFitting"
+        @keydown.space.prevent="openFitting"
+      >
+        <view class="fitting-entry-text">
+          <text class="fitting-entry-title">📐 贴合 Fitting</text>
+          <text class="fitting-entry-sub">输入身高 / 跨高，推荐最贴合车架与偏差建议</text>
+        </view>
+        <text class="fitting-entry-arrow">→</text>
+      </view>
+
       <!-- F-DATA-002 分享链接 + F-DATA-001 车库入口 -->
       <view class="action-bar">
         <button class="act-btn" data-testid="share-link" @click="shareLink">🔗 分享链接</button>
         <button class="act-btn" data-testid="garage-save" @click="saveGarage">💾 保存车库</button>
       </view>
+
+      <!-- F-NEW-002 组装兼容性检查：error 阻止保存并说明原因；warn 允许保存；合规（无违规）不渲染任何提示 -->
+      <text v-if="saveError" class="save-block-hint" data-testid="compat-save-error" role="alert">
+        保存被阻止：{{ saveError }}
+      </text>
+      <CompatibilityPanel :issues="compatibility" />
 
       <view class="summary-card">
         <view class="summary-row">
@@ -145,6 +168,12 @@
           <view class="garage-info">
             <text class="garage-name">{{ item.name }}</text>
             <text class="garage-time">{{ formatSavedAt(item.savedAt) }}</text>
+            <text
+              v-if="garageMarks[item.id]"
+              class="garage-mark"
+              :class="{ error: garageMarks[item.id] === '含错误' }"
+              data-testid="garage-compat-mark"
+            >{{ garageMarks[item.id] }}</text>
           </view>
           <view class="garage-ops">
             <button class="garage-btn" data-testid="garage-load" @click="loadGarage(item.id)">载入</button>
@@ -158,7 +187,7 @@
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { onReady } from '@dcloudio/uni-app';
 import { appStore, createBikeScene } from '../../lib/runtime';
 import { encodeBuildState } from '../../lib/share';
@@ -172,11 +201,51 @@ import {
 } from '../../lib/catalog';
 import type { BikeController, BuildState, BuildSummary, SavedBuild } from '../../lib/types';
 import LbToast from '../../components/LbToast.vue';
+import CompatibilityPanel from '../../components/CompatibilityPanel.vue';
 import { showToast } from '../../components/toast';
+import {
+  checkCompatibility,
+  garageCompatMark,
+  saveGate
+} from '../../features/compatibility';
+import type { CompatibilityIssue } from '../../features/compatibility';
 
 const state = ref<BuildState>(appStore.getState());
 const summary = ref<BuildSummary>(appStore.getSummary());
 const garage = ref<SavedBuild[]>(appStore.getSavedBuilds());
+
+// F-NEW-002：配置每次变更都自动重算兼容性（纯函数，无副作用）
+const compatibility = computed<CompatibilityIssue[]>(() => checkCompatibility(state.value));
+const saveError = ref('');
+// warn 允许保存，但车库卡按当前配置实时计算标记「含警示」（error →「含错误」）
+const garageMarks = computed<Record<string, string>>(() => {
+  const marks: Record<string, string> = {};
+  for (const item of garage.value) {
+    marks[item.id] = garageCompatMark(checkCompatibility(item.state));
+  }
+  return marks;
+});
+
+// error 解除后清掉保存被阻止的行内原因
+watch(compatibility, (issues) => {
+  if (!issues.some((issue) => issue.level === 'error')) saveError.value = '';
+});
+
+// 配置变更后出现新的违规项 → 弹出提示（合规配置无任何提示）
+let compatWatchReady = false;
+let knownCompatCodes = new Set<string>();
+watch(compatibility, (issues) => {
+  if (!compatWatchReady) {
+    knownCompatCodes = new Set(issues.map((issue) => issue.code));
+    return;
+  }
+  const fresh = issues.filter((issue) => !knownCompatCodes.has(issue.code));
+  knownCompatCodes = new Set(issues.map((issue) => issue.code));
+  if (fresh.length > 0) {
+    const first = fresh[0];
+    showToast(first.message, first.level === 'error' ? 'danger' : 'warning');
+  }
+});
 
 let bike: BikeController | null = null;
 let unsubscribe: (() => void) | null = null;
@@ -192,6 +261,8 @@ onReady(() => {
     summary.value = appStore.getSummary();
     bike?.update(next);
   });
+  compatWatchReady = true;
+  knownCompatCodes = new Set(compatibility.value.map((issue) => issue.code));
 });
 
 onUnmounted(() => {
@@ -241,14 +312,31 @@ async function shareLink(): Promise<void> {
 }
 
 // ── F-DATA-001 本地车库 ──
+function openFitting(): void {
+  uni.switchTab({ url: '/pages/fitting/fitting' });
+}
+
 function refreshGarage(): void {
   garage.value = appStore.getSavedBuilds();
 }
 
 function saveGarage(): void {
+  // F-NEW-002：error 级兼容性问题未解决 → 阻止保存并说明原因（showToast + 行内提示）
+  const gate = saveGate(compatibility.value);
+  if (!gate.allowed) {
+    saveError.value = gate.reason;
+    showToast(`保存被阻止：${gate.reason}`, 'danger');
+    return;
+  }
+  saveError.value = '';
+  const warns = compatibility.value.filter((issue) => issue.level === 'warn');
   const saved = appStore.saveBuild();
   refreshGarage();
-  showToast(`已保存「${saved.name}」`, 'success');
+  if (warns.length > 0) {
+    showToast(`已保存「${saved.name}」，含 ${warns.length} 条兼容性警示`, 'warning');
+  } else {
+    showToast(`已保存「${saved.name}」`, 'success');
+  }
 }
 
 function loadGarage(id: string): void {
@@ -297,6 +385,75 @@ function formatSavedAt(savedAt: number): string {
 .panel {
   flex: 1;
   padding: 24rpx;
+}
+
+/* F-NEW-001 贴合 Fitting 入口 */
+.fitting-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+  padding: 20rpx 24rpx;
+  background: linear-gradient(135deg, rgba(224, 52, 43, .18), rgba(224, 52, 43, .06));
+  border: 1rpx solid rgba(224, 52, 43, .45);
+  border-radius: 16rpx;
+  box-shadow: var(--lb-e1);
+  transition:
+    background-color 180ms var(--lb-ease-out),
+    border-color 180ms var(--lb-ease-out),
+    transform 120ms var(--lb-ease-out);
+}
+
+.fitting-entry:hover {
+  border-color: var(--lb-brand);
+  transform: translateY(-1px);
+}
+
+.fitting-entry:active {
+  transform: translateY(1px);
+}
+
+.fitting-entry:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: var(--lb-e1), var(--lb-glow-focus);
+}
+
+.fitting-entry-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.fitting-entry-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--lb-text);
+}
+
+.fitting-entry-sub {
+  font-size: 21rpx;
+  color: var(--lb-text-2);
+}
+
+.fitting-entry-arrow {
+  flex: none;
+  font-size: 30rpx;
+  color: var(--lb-warning);
+}
+
+/* F-NEW-002 保存被阻止行内原因 */
+.save-block-hint {
+  display: block;
+  margin-bottom: 20rpx;
+  padding: 14rpx 18rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: var(--lb-danger);
+  background: rgba(255, 98, 90, .10);
+  border: 1rpx solid rgba(255, 98, 90, .4);
+  border-radius: 12rpx;
 }
 
 .action-bar {
@@ -590,6 +747,24 @@ function formatSavedAt(savedAt: number): string {
   font-size: 20rpx;
   color: var(--lb-text-2);
   font-variant-numeric: tabular-nums;
+}
+
+.garage-mark {
+  align-self: flex-start;
+  margin-top: 2rpx;
+  padding: 2rpx 12rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+  border-radius: 999rpx;
+  color: var(--lb-warning);
+  background: rgba(233, 180, 76, .12);
+  border: 1rpx solid rgba(233, 180, 76, .4);
+}
+
+.garage-mark.error {
+  color: var(--lb-danger);
+  background: rgba(255, 98, 90, .10);
+  border-color: rgba(255, 98, 90, .4);
 }
 
 .garage-ops {

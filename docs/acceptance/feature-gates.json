@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-01T07:38:00+08:00",
+    "generatedAt": "2027-01-01T07:50:49+08:00",
     "script": "tools/acceptance/feature-gates.mjs",
     "target": "apps/uniapp/src（最终交付形态）",
     "sources": [
@@ -20,10 +20,10 @@
   },
   "summary": {
     "total": 81,
-    "present": 25,
-    "partial": 22,
+    "present": 28,
+    "partial": 19,
     "missing": 34,
-    "presenceRate": 30.9,
+    "presenceRate": 34.6,
     "byCategory": {
       "app": {
         "total": 4,
@@ -39,20 +39,20 @@
       },
       "paint": {
         "total": 8,
-        "present": 2,
-        "partial": 3,
+        "present": 1,
+        "partial": 4,
         "missing": 3
       },
       "fitting": {
         "total": 6,
-        "present": 5,
-        "partial": 1,
+        "present": 6,
+        "partial": 0,
         "missing": 0
       },
       "hud": {
         "total": 6,
-        "present": 3,
-        "partial": 3,
+        "present": 6,
+        "partial": 0,
         "missing": 0
       },
       "data": {
@@ -148,14 +148,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:18"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:41"
         },
         {
           "label": "摘要价格展示",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:106"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:115"
         }
       ],
       "tests": [],
@@ -212,14 +212,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:44"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:67"
         },
         {
           "label": "点击切换车架",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:49"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:72"
         },
         {
           "label": "store.setFrame",
@@ -245,11 +245,11 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:60"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:83"
         }
       ],
       "tests": [],
-      "note": "交付形态 workshop 页无任何几何参数表（旧 src/ 有）。",
+      "note": "现状：workshop.vue 有静态几何对比表（data-testid=\"geo-table\" / \"geo-row\"），绑定 FRAMES[].geometry 的 stack/reach/headAngle/seatAngle/wheelbase；仅展示，无编辑/对比切换。",
       "specRef": "docs/spec/功能细化清单.md §2 L131"
     },
     {
@@ -264,14 +264,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:123"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:146"
         },
         {
           "label": "点击切换套件",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:127"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:150"
         },
         {
           "label": "store.setGroupSet",
@@ -297,14 +297,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:99"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:122"
         },
         {
           "label": "点击切换轮组",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:103"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:126"
         },
         {
           "label": "store.setWheel",
@@ -367,7 +367,7 @@
         }
       ],
       "tests": [],
-      "note": "场景层有 focus(part)（bikeScene.ts:1427），UI 未接入。",
+      "note": "场景层有 focus(part)（bikeScene.ts，约 L1973）；workshop.vue 无聚焦 UI 入口。",
       "specRef": "docs/spec/功能细化清单.md §2 L166"
     },
     {
@@ -393,7 +393,7 @@
         }
       ],
       "tests": [],
-      "note": "场景层 setViewMode 存在（bikeScene.ts:1412），UI 未接入。",
+      "note": "场景层 setViewMode 存在（bikeScene.ts，约 L1958）；workshop.vue 无查看模式 UI 入口。",
       "specRef": "docs/spec/功能细化清单.md §2 L175"
     },
     {
@@ -419,7 +419,7 @@
         }
       ],
       "tests": [],
-      "note": "场景层 setAutoRotate 存在（bikeScene.ts:1449），UI 未接入。",
+      "note": "场景层 setAutoRotate 存在（bikeScene.ts，约 L1995）；workshop.vue 无自动旋转 UI 入口。",
       "specRef": "docs/spec/功能细化清单.md §2 L183"
     },
     {
@@ -445,7 +445,7 @@
         }
       ],
       "tests": [],
-      "note": "场景层 snapshot() 返回 canvas.toDataURL(\"image/png\")（bikeScene.ts:1652-1657），UI 未接入。",
+      "note": "场景层 snapshot() 返回 canvas.toDataURL(\"image/png\")（bikeScene.ts，约 L2248）；workshop.vue 无快照/摄影 UI 入口。",
       "specRef": "docs/spec/功能细化清单.md §2 L188"
     },
     {
@@ -460,7 +460,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:142"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:28"
         },
         {
           "label": "store.saveBuild()",
@@ -471,7 +471,7 @@
         }
       ],
       "tests": [],
-      "note": "store.saveBuild 存在（lib/store.ts），workshop 页无任何保存入口按钮。",
+      "note": "现状：workshop.vue 行动条「保存车库」按钮（garage-save → saveGarage）调用 appStore.saveBuild()；store.saveBuild 支持可选 name。无命名输入框（见 F-DATA-003）。",
       "specRef": "docs/spec/功能细化清单.md §2 L196"
     },
     {
@@ -595,18 +595,25 @@
       "category": "paint",
       "title": "漆料与漆面",
       "level": "现状",
-      "status": "present",
+      "status": "partial",
       "evidence": [
         {
           "label": "漆料/漆面选择 UI",
           "optional": false,
           "absent": false,
+          "satisfied": false,
+          "evidence": "0 命中"
+        },
+        {
+          "label": "数据模型/场景层 applyPaint 支持 material/finish",
+          "optional": true,
+          "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/paint/paint.vue:66"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1763"
         }
       ],
       "tests": [],
-      "note": "场景层 applyPaint 支持 material/finish（bikeScene.ts:1233+），UI 未暴露。",
+      "note": "旧探针被\"漆面微调\"标题文案误命中 present。现状：paint.vue 只有渐变强度/分色角度两个滑块（setGradient/setAngle），无 material/finish 选择 UI；数据模型 PaintMaterial/PaintFinish（types.ts:7-8）与场景层 applyPaint（bikeScene.ts:1763）支持 material/finish，故为 partial。",
       "specRef": "docs/spec/功能细化清单.md §2 L251"
     },
     {
@@ -658,7 +665,7 @@
         }
       ],
       "tests": [],
-      "note": "resetPaint 按钮存在（paint.vue:39）；swapPrimarySecondary 仅在 store 中，无 UI 按钮。",
+      "note": "resetPaint 按钮存在（paint.vue「恢复默认」data-testid=\"paint-reset\" @click=\"resetPaint\"）；swapPrimarySecondary 仅在 store 中，无 UI 按钮。",
       "specRef": "docs/spec/功能细化清单.md §2 L264"
     },
     {
@@ -666,14 +673,14 @@
       "category": "fitting",
       "title": "天气场景",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "天气切换 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:29"
         },
         {
           "label": "场景层天气预设",
@@ -684,7 +691,7 @@
         }
       ],
       "tests": [],
-      "note": "RIDE_WEATHER_PRESETS 在 bikeScene.ts:862，fitting 页无天气 UI。",
+      "note": "现状：fitting.vue 有天气场景切换（:data-testid=\"`fitting-weather-${w}`\"、@click=\"onWeather(w)\"）；onWeather 调 rideEnv.setRideWeather 并 bike.setRideWeather?.(next)。场景层天气预设/渲染存在。",
       "specRef": "docs/spec/功能细化清单.md §2 L273"
     },
     {
@@ -703,7 +710,7 @@
         }
       ],
       "tests": [],
-      "note": "fitting.vue 为占位页（无 @click / data-testid 交互，仅文本）。",
+      "note": "现状：fitting.vue 有安装方式（fit-mode-${m} → onFitMode）与试装分类（fit-category-${c} → onCategory）切换，onPick 按分类/安装方式调用 appStore.setFrame/setWheel/setGroupSet；原\"占位页\"说明已过时。探针保留既有宽松 @click 匹配。",
       "specRef": "docs/spec/功能细化清单.md §2 L281"
     },
     {
@@ -714,15 +721,15 @@
       "status": "present",
       "evidence": [
         {
-          "label": "配件数据/卡带",
+          "label": "配件数据/卡带 UI",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:79"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:91"
         }
       ],
       "tests": [],
-      "note": "",
+      "note": "现状：carouselItems 由 FRAMES/WHEELSETS/GROUPSETS 生成，fitting-carousel / fit-item-* 卡片绑定，onPick(item) 写 appStore。",
       "specRef": "docs/spec/功能细化清单.md §2 L294"
     },
     {
@@ -737,7 +744,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:116"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:125"
         }
       ],
       "tests": [],
@@ -756,7 +763,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:150"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:159"
         }
       ],
       "tests": [],
@@ -779,7 +786,7 @@
         }
       ],
       "tests": [],
-      "note": "fitting 页只有占位文案，无当前配置面板。",
+      "note": "现状：fitting.vue 有「当前配置」面板（data-testid=\"fitting-config\" / config-*），绑定 configLines（车架/套件/前后轮/侧风稳定性），侧风取当前安装方式对应轮组；fitting-label 随分类/方式变化。",
       "specRef": "docs/spec/功能细化清单.md §2 L324"
     },
     {
@@ -787,14 +794,14 @@
       "category": "hud",
       "title": "开始 / 结束试骑",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "试骑开始/结束 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:95"
         },
         {
           "label": "场景层 setRideMode/rideTick",
@@ -805,7 +812,7 @@
         }
       ],
       "tests": [],
-      "note": "bikeScene 有 setRideMode/rideTick（接口），hud 页无按钮。",
+      "note": "现状：hud.vue 有 hud-toggle 按钮 @click=\"toggleRide\"（切换 riding，结束时候停止录制），onShow/onHide 调 bike.setRideMode(true/false)；场景层 setRideMode/rideTick 存在。",
       "specRef": "docs/spec/功能细化清单.md §2 L334"
     },
     {
@@ -820,7 +827,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:378"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:385"
         },
         {
           "label": "场景层 rideTick 遥测",
@@ -831,7 +838,7 @@
         }
       ],
       "tests": [],
-      "note": "遥测字段在场景层 rideTick 内生成（bikeScene.ts:1633+），页面未接键盘。",
+      "note": "现状：hud.vue 用 window.addEventListener(keydown/keyup) 处理 ArrowUp/ArrowDown/Space/KeyC/Escape，rAF 循环调 bike.rideTick(dt, keys) 并绑定 telemetry；场景层 rideTick 返回遥测。",
       "specRef": "docs/spec/功能细化清单.md §2 L344"
     },
     {
@@ -857,7 +864,7 @@
         }
       ],
       "tests": [],
-      "note": "hud.vue 为占位页（仅\"规划能力\"文本列表）；RideTelemetry 类型存在但与 DOM 无绑定。",
+      "note": "现状：hud.vue 遥测卡 data-testid=\"hud-telemetry\"/hud-speed/hud-cadence/hud-hr/hud-power 直接绑定 telemetry（RideTelemetry），另有速度表盘/能量条/排名/地图；原\"占位页\"说明已过时。",
       "specRef": "docs/spec/功能细化清单.md §2 L353"
     },
     {
@@ -865,14 +872,14 @@
       "category": "hud",
       "title": "环境与侧风",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "环境/侧风面板",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:66"
         },
         {
           "label": "场景层天气",
@@ -883,7 +890,7 @@
         }
       ],
       "tests": [],
-      "note": "",
+      "note": "现状：hud.vue 有环境卡（hud-weather-text / hud-clock / hud-wind），windText 由 WEATHER_BASE_WIND[weather] + sin(envT*0.9)*0.6 计算、下限 0.2 m/s；无独立天气切换按钮（沿用改装页写入的 rideWeather）。",
       "specRef": "docs/spec/功能细化清单.md §2 L363"
     },
     {
@@ -910,14 +917,14 @@
       "category": "hud",
       "title": "骑行相机",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "相机切换 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:111"
         },
         {
           "label": "场景层 setRideCamera()",
@@ -928,7 +935,7 @@
         }
       ],
       "tests": [],
-      "note": "场景层 setRideCamera(i) 仅 2 态（rideCam % 2，bikeScene.ts:1585-1588），非规格 follow/front/firstPerson 三模式；hud 页无切换 UI。",
+      "note": "现状：hud.vue 有 hud-camera 按钮 @click=\"cycleCamera\"（C 键同路径）→ bike.setRideCamera?.(camIndex)；场景 setRideCamera(i) 2 态（跟拍/侧拍，rideCam % 2），与 F-HUD-006 现状一致。AC-S.4 的三模式循环仍缺。",
       "specRef": "docs/spec/功能细化清单.md §2 L383"
     },
     {
@@ -971,11 +978,11 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:11"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:28"
         }
       ],
       "tests": [],
-      "note": "数据层 save/load/delete/persist 在 store.ts；交付形态没有任何车库 UI 入口（无历史列表、无保存/载入/删除按钮）。",
+      "note": "现状：workshop.vue 有本地车库 UI：garage-save → saveGarage → appStore.saveBuild()、garage-load → loadGarage → loadBuild()、garage-delete → deleteGarage → deleteBuild()，列表绑定 getSavedBuilds()；store.ts 用 localStorage（STORAGE_KEY）。",
       "specRef": "docs/spec/功能细化清单.md §2 L390"
     },
     {
@@ -1004,11 +1011,11 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:8"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:25"
         }
       ],
       "tests": [],
-      "note": "share.ts 编解码存在但未被任何页面 import（无 UI 生成/读取链接）。",
+      "note": "现状：workshop.vue share-link → shareLink() 调 encodeBuildState 生成 #b= 链接并复制；App.vue onLaunch 解析 #b= 调 decodeBuildState 还原并 toast。share.ts 已被页面/入口 import。",
       "specRef": "docs/spec/功能细化清单.md §2 L407"
     },
     {
@@ -1034,7 +1041,7 @@
         }
       ],
       "tests": [],
-      "note": "saveBuild 支持可选 name 参数，但无 UI 输入框，也无方案列表。",
+      "note": "store.saveBuild(name?) 支持可选 name，但 workshop/fitting 无命名输入框（无 <input>/@input），保存只用默认名；车库列表已存在但无重命名。",
       "specRef": "docs/spec/功能细化清单.md §2 L418"
     },
     {
@@ -1042,25 +1049,25 @@
       "category": "new",
       "title": "Fitting 贴合建议",
       "level": "P0",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "Fitting 计算模型/函数（FittingInput/FittingResult/calc）",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/FittingPanel.vue:154"
         },
         {
           "label": "贴合输入/计算 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:12"
         }
       ],
       "tests": [],
-      "note": "",
+      "note": "现状：features/fitting.ts 提供 FittingInput/FittingResult/computeFitting/validateFittingInput；components/FittingPanel.vue 有 fitting-height/inseam/torso/arm 输入、fitting-calc → computeFit、fitting-result/recommendation → applyFrame；fitting.vue 渲染 <FittingPanel>（data-testid=\"fitting-form\"），workshop.vue 有 fitting-entry → openFitting 入口。",
       "specRef": "docs/spec/功能细化清单.md §3 L430"
     },
     {
@@ -1068,25 +1075,25 @@
       "category": "new",
       "title": "组装兼容性检查",
       "level": "P0",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "CompatibilityIssue / 兼容性规则函数",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/CompatibilityPanel.vue:24"
         },
         {
           "label": "兼容性提示 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:32"
         }
       ],
       "tests": [],
-      "note": "",
+      "note": "现状：features/compatibility.ts 提供 CompatibilityIssue/checkCompatibility/saveGate；components/CompatibilityPanel.vue 有 compat-panel/compat-issue；workshop.vue 渲染 <CompatibilityPanel :issues=\"compatibility\">，并展示 compat-save-error，saveGarage 在 error 时阻止保存。旧 UI 正则裸匹配\"兼容性\"会被函数文件注释误命中，已收紧为真实 testid/组件标签。",
       "specRef": "docs/spec/功能细化清单.md §3 L441"
     },
     {
@@ -1094,18 +1101,18 @@
       "category": "new",
       "title": "方案导出（JSON/规格卡 PNG/文本清单）",
       "level": "P1",
-      "status": "present",
+      "status": "missing",
       "evidence": [
         {
           "label": "导出函数/UI",
           "optional": false,
           "absent": false,
-          "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:215"
+          "satisfied": false,
+          "evidence": "0 命中"
         }
       ],
       "tests": [],
-      "note": "",
+      "note": "旧探针被 workshop.vue shareLink 的 navigator.clipboard 误命中 present；实际无 JSON/规格卡 PNG/文本清单导出函数或按钮 → missing。",
       "specRef": "docs/spec/功能细化清单.md §3 L456"
     },
     {
@@ -1286,18 +1293,18 @@
       "category": "new",
       "title": "HUD 成就与单圈提示",
       "level": "P2",
-      "status": "present",
+      "status": "missing",
       "evidence": [
         {
           "label": "成就判定/提示",
           "optional": false,
           "absent": false,
-          "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:5"
+          "satisfied": false,
+          "evidence": "0 命中"
         }
       ],
       "tests": [],
-      "note": "",
+      "note": "旧探针被 fitting.vue 的 scene-badge 类名误命中 present；无成就条件/一次性提示实现 → missing。",
       "specRef": "docs/spec/功能细化清单.md §3 L523"
     },
     {
@@ -1316,7 +1323,7 @@
         }
       ],
       "tests": [],
-      "note": "场景层骑行跟拍阻尼公式存在（bikeScene.ts:1627 camera.position.lerp(rideCamPos, 1 - Math.exp(-step*4))）；\"50→0 1.5s 稳定/无回弹\"需动态实测。",
+      "note": "场景层骑行跟拍阻尼公式存在（bikeScene.ts，约 L2225 camera.position.lerp(rideCamPos, 1 - Math.exp(-step*4))）；\"50→0 1.5s 稳定/无回弹\"需动态实测。",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L232"
     },
     {
@@ -1335,7 +1342,7 @@
         }
       ],
       "tests": [],
-      "note": "相机 FOV 在构造时固定 40°（bikeScene.ts:640），全程无 fov 赋值/插值 → 缺失。",
+      "note": "相机 FOV 在构造时固定 40°（bikeScene.ts，约 L1005），全程无 fov 赋值/插值 → 缺失。",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L233"
     },
     {
@@ -1361,7 +1368,7 @@
         }
       ],
       "tests": [],
-      "note": "仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts:1619-1620），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。",
+      "note": "仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts，约 L2215-2216），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L234"
     },
     {
@@ -1608,7 +1615,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:292"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:299"
         },
         {
           "label": "场景层 snapshot 导出（PNG）",
@@ -1647,7 +1654,7 @@
         }
       ],
       "tests": [],
-      "note": "场景层骑行跟拍 lerp 有 reducedMotion ? 1 硬切（bikeScene.ts:1627）；但三模式相机切换本身不存在。",
+      "note": "场景层骑行跟拍 lerp 有 reducedMotion ? 1 硬切（bikeScene.ts，约 L2225）；但三模式相机切换本身不存在。",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L252"
     },
     {

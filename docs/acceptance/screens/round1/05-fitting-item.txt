@@ -1,73 +1,68 @@
 赛道内改装
 ☀️ 晴日
-天气场景
-☀️ 晴日
-🌆 黄昏
-🌧️ 雨夜
-安装方式
-整套
-仅前轮
-仅后轮
-试装分类
-整车
-轮组
-套件
-车把 · 后续开放
-码表 · 后续开放
-码表架 · 后续开放
-配件卡带（整车 6 件）
+贴合 Fitting
+填身高 / 跨高后点「计算贴合」→ 推荐车架 + 每款偏差徽标，点击推荐直接应用
+身高（cm）*
+跨高 inseam（cm）*
+躯干长（cm，可选）
+留空按身高 × 0.30 估算
+臂长（cm，可选）
+留空按身高 × 0.35 估算
+计算贴合
+目标 stack 569.8mm（区间 559.8–579.8）
+目标 reach 395.2mm（区间 385.2–405.2）
+姿态系数 1.0200 · 躯干 53.4cm · 臂长 62.3cm
+公式：stack = 跨高×10×0.665×姿态系数；reach = 躯干×7.4 + (臂长−身高×0.35)×2
+i 躯干长度未填写：按身高 178cm × 0.3 = 53.4cm 估算
+i 臂长未填写：按身高 178cm × 0.35 = 62.3cm 估算
+推荐车架（3）
+#1
 LOGAN TARMAC SL8
-全能竞赛 · 0.685 kg
-¥ 36,990
+98.8 分
+全能竞赛 · stack Δ +0.2mm · reach Δ +0.8mm
+stack +0.2mm · 在 ±10mm 内
+reach +0.8mm · 在 ±10mm 内
+当前车架
+#2
 LOGAN AETHOS
-轻量爬坡 · 0.585 kg
-¥ 35,990
-LOGAN VENGE
-气动竞速 · 0.890 kg
-¥ 32,990
-LOGAN ROUBAIX
-长途耐力 · 0.825 kg
-¥ 28,990
-LOGAN ALLEZ SPRINT
-铝合金绕圈赛 · 1.180 kg
-¥ 12,990
+91.8 分
+轻量爬坡 · stack Δ -4.8mm · reach Δ +2.8mm
+stack -4.8mm · 在 ±10mm 内
+reach +2.8mm · 在 ±10mm 内
+点击应用为当前车架 →
+#3
 LOGAN TARMAC SL7
-经典全能 · 0.790 kg
-¥ 24,990
-上一组
-下一组
-试装差值
-差值基于进入赛道改装时的整车快照
-空气动力
-↑ +12.0
-轻量化
-↓ -6.0
-刚性
-↑ +7.2
-操控
-· 持平
-舒适性
-↓ -6.0
-重量差
-+0.100 kg
-价格差
-¥ +1,000
-当前配置
-整车车架试装
-车架
+85.0 分
+经典全能 · stack Δ -14.8mm · reach Δ -0.2mm
+stack 偏低 14.8mm · 建议 +15mm 垫片
+reach -0.2mm · 在 ±10mm 内
+点击应用为当前车架 →
+全部车架偏差（6 款）
 LOGAN TARMAC SL8
-套件
-DURA-ACE Di2
-前轮
-ROVAL RAPIDE CLX II
-后轮
-ROVAL RAPIDE CLX II
-侧风稳定性
-中
-确认安装
-取消试装
-装车工坊
-涂装工坊
-赛道内改装
-骑行 HUD
-角色
+#1 · 98.8 分
+stack Δ +0.2mm · reach Δ +0.8mm
+stack +0.2mm · 在 ±10mm 内
+reach +0.8mm · 在 ±10mm 内
+LOGAN AETHOS
+#2 · 91.8 分
+stack Δ -4.8mm · reach Δ +2.8mm
+stack -4.8mm · 在 ±10mm 内
+reach +2.8mm · 在 ±10mm 内
+LOGAN TARMAC SL7
+#3 · 85.0 分
+stack Δ -14.8mm · reach Δ -0.2mm
+stack 偏低 14.8mm · 建议 +15mm 垫片
+reach -0.2mm · 在 ±10mm 内
+LOGAN VENGE
+#4 · 84.0 分
+stack Δ -15.8mm · reach Δ -0.2mm
+stack 偏低 15.8mm · 建议 +15mm 垫片
+reach -0.2mm · 在 ±10mm 内
+LOGAN ALLEZ SPRINT
+#5 · 83.6 分
+stack Δ -5.8mm · reach Δ +8.8mm
+stack -5.8mm · 在 ±10mm 内
+reach +8.8mm · 在 ±10mm 内
+LOGAN ROUBAIX
+#6 · 60.2 分
+stack Δ +31.2mm · reach Δ -7.2mm

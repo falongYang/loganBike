@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-01T07:38:00+08:00",
+    "generatedAt": "2027-01-01T07:50:49+08:00",
     "script": "tools/acceptance/static-gates.mjs",
     "target": "apps/uniapp/src（最终交付形态）",
     "spec": "docs/spec/视觉打磨规范.md §五 A(9)/B(15)/C(10)/D(3) = 37 条",
@@ -48,9 +48,9 @@
       "title": "全局 CSS 无 font-size <10px（rpx 换算：375px 视口 1rpx=0.5px）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src 下 9 个 .vue/.css/.scss；font-size 声明 60 处，最小 font-size: 20rpx → 10px @apps/uniapp/src/pages/fitting/fitting.vue:615"
+        "apps/uniapp/src 下 11 个 .vue/.css/.scss；font-size 声明 90 处，最小 font-size: 20rpx → 10px @apps/uniapp/src/components/CompatibilityPanel.vue:84"
       ],
-      "note": "按 375px 基准换算，20rpx=10px 恰达红线；更窄屏（<375px）会缩到 <10px，需实测。全部 unit 为 rpx：px/rpx。",
+      "note": "按 375px 基准换算，20rpx=10px 恰达红线；更窄屏（<375px）会缩到 <10px，需实测。全部 unit 为 rpx：rpx/px。",
       "specRef": "docs/spec/视觉打磨规范.md:321"
     },
     {
@@ -114,7 +114,7 @@
       "title": "styles 中无对 .bike-stage canvas 的 filter（hue-rotate/saturate 已移除）",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src 下 9 个 .vue/.css/.scss 中 filter 声明 0 条；.vue 内联 style filter 0 条"
+        "apps/uniapp/src 下 11 个 .vue/.css/.scss 中 filter 声明 0 条；.vue 内联 style filter 0 条"
       ],
       "note": "uniapp 交付形态中不存在旧 styles.css 的天气滤镜（旧实现整体未迁移）；同时也不存在任何 CSS 天气效果，天气观感完全取决于 3D applyRideWeather。",
       "specRef": "docs/spec/视觉打磨规范.md:325"
@@ -125,7 +125,7 @@
       "title": "HUD 数字 2x 截图放大目检（边缘锐利、无重影）",
       "status": "UNKNOWN",
       "evidence": [
-        "apps/uniapp/src 下 9 个 .vue/.css/.scss；DOM 文本由浏览器按 DPR 栅格化（renderer DPR clamp 见 apps/uniapp/src/lib/bikeScene.ts:624）"
+        "apps/uniapp/src 下 11 个 .vue/.css/.scss；DOM 文本由浏览器按 DPR 栅格化（renderer DPR clamp 见 apps/uniapp/src/lib/bikeScene.ts:624）"
       ],
       "note": "纯视觉项，静态无法确证；需 2x 截图目检。且 hud.vue 当前为占位页，无 HUD 数字覆盖层。",
       "specRef": "docs/spec/视觉打磨规范.md:326"
@@ -363,7 +363,7 @@
         "apps/uniapp/src/App.vue:223 50%",
         "apps/uniapp/src/App.vue:236 4px"
       ],
-      "note": "全部 34 处 border-radius 换算（375px 基准 1rpx=0.5px）：4px=4px、50%=raw(即胶囊)、10px=10px、999rpx=499.5px(即胶囊)、16rpx=8px、12rpx=6px、8rpx=4px；违规 0 处（3px、7px 不在五档）；同时无任何 --lb-r-* token（值全部 rpx 硬编码）。",
+      "note": "全部 48 处 border-radius 换算（375px 基准 1rpx=0.5px）：4px=4px、50%=raw(即胶囊)、16rpx=8px、12rpx=6px、8rpx=4px、999rpx=499.5px(即胶囊)、10px=10px；违规 0 处（3px、7px 不在五档）；同时无任何 --lb-r-* token（值全部 rpx 硬编码）。",
       "specRef": "docs/spec/视觉打磨规范.md:351"
     },
     {
@@ -372,7 +372,7 @@
       "title": "阴影仅出现 e1–e4 四档，无散布 ad-hoc 值",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src 下 9 个 .vue/.css/.scss，box-shadow/text-shadow 声明 0 条"
+        "apps/uniapp/src 下 11 个 .vue/.css/.scss，box-shadow/text-shadow 声明 0 条"
       ],
       "note": "无 box-shadow/text-shadow，但也意味着卡片/浮层无任何 elevation token；token 体系未建立。",
       "specRef": "docs/spec/视觉打磨规范.md:352"
@@ -383,12 +383,12 @@
       "title": "过渡时长仅 {120ms, 180ms, 300ms, 500ms}，缓动仅三个 ease token",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/App.vue:163（transition:）",
-        "apps/uniapp/src/App.vue:227（transition: transform 120ms var(--lb-ease-out);）",
-        "apps/uniapp/src/App.vue:253（transition: transform 120ms var(--lb-ease-out);）",
-        "apps/uniapp/src/components/LbToast.vue:57（transition:）",
-        "apps/uniapp/src/pages/fitting/fitting.vue:421（transition: background-color 300ms var(--lb-ease-in-out);）",
-        "apps/uniapp/src/pages/fitting/fitting.vue:484（transition:）"
+        "apps/uniapp/src/App.vue:163（transition: background-color 180ms var(--lb-ease-out), border-color 180ms var(--lb-ease-out), color 180ms var(--lb-ease-out), box-shadow 180ms var(--lb-ease-out), transform 120ms var(--lb-ease-out)）",
+        "apps/uniapp/src/App.vue:227（transition: transform 120ms var(--lb-ease-out)）",
+        "apps/uniapp/src/App.vue:253（transition: transform 120ms var(--lb-ease-out)）",
+        "apps/uniapp/src/components/FittingPanel.vue:260（transition: border-color 180ms var(--lb-ease-out), box-shadow 180ms var(--lb-ease-out)）",
+        "apps/uniapp/src/components/FittingPanel.vue:294（transition: background-color 180ms var(--lb-ease-out), border-color 180ms var(--lb-ease-out), transform 120ms var(--lb-ease-out)）",
+        "apps/uniapp/src/components/FittingPanel.vue:394（transition: background-color 180ms var(--lb-ease-out), border-color 180ms var(--lb-ease-out), transform 120ms var(--lb-ease-out)）"
       ],
       "note": "全部时长 ∈ {180, 120, 300}ms",
       "specRef": "docs/spec/视觉打磨规范.md:353"
@@ -399,7 +399,7 @@
       "title": "无硬编码 #ee443a/#ff625a/#ff756e/#8fb8e8 散点，语义色走 token",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src 下 9 个 .vue/.css/.scss 四色命中 0 处；全项目 #hex 硬编码 37 处（#c8102e、#c8a96a、#141419 等）"
+        "apps/uniapp/src 下 11 个 .vue/.css/.scss 四色命中 0 处；全项目 #hex 硬编码 40 处（#c8102e、#c8a96a、#141419 等）"
       ],
       "note": "四个语义色字面量确实 0 命中（PASS），但注意：项目没有任何语义色 token（--lb-brand/danger/... 均未定义），实际用的是 #c8102e（brand）等自定硬编码色；\"语义色走 token\"这一半未满足，单列于 C2/静态 token 检查。",
       "specRef": "docs/spec/视觉打磨规范.md:354"
@@ -412,10 +412,10 @@
       "evidence": [
         "apps/uniapp/src/components/LbToast.vue:47（-webkit-backdrop-filter: blur(8px);）",
         "apps/uniapp/src/components/LbToast.vue:48（backdrop-filter: blur(8px);）",
-        "apps/uniapp/src/pages/fitting/fitting.vue:434（-webkit-backdrop-filter: blur(8px);）",
-        "apps/uniapp/src/pages/fitting/fitting.vue:435（backdrop-filter: blur(8px);）",
-        "apps/uniapp/src/pages/hud/hud.vue:476（-webkit-backdrop-filter: blur(8px);）",
-        "apps/uniapp/src/pages/hud/hud.vue:477（backdrop-filter: blur(8px);）"
+        "apps/uniapp/src/pages/fitting/fitting.vue:444（-webkit-backdrop-filter: blur(8px);）",
+        "apps/uniapp/src/pages/fitting/fitting.vue:445（backdrop-filter: blur(8px);）",
+        "apps/uniapp/src/pages/hud/hud.vue:483（-webkit-backdrop-filter: blur(8px);）",
+        "apps/uniapp/src/pages/hud/hud.vue:484（backdrop-filter: blur(8px);）"
       ],
       "note": "无任何 backdrop-filter / blur 声明，玻璃拟态（§4.6 --lb-glass 8px）完全未实现；HUD 占位页无 hud-card/stage-metrics 覆盖层。",
       "specRef": "docs/spec/视觉打磨规范.md:355"
@@ -426,10 +426,10 @@
       "title": "geo-table 有 hover 行态 + tabular-nums",
       "status": "PASS",
       "evidence": [
-        "apps/uniapp/src/pages/fitting/fitting.vue:599",
-        "apps/uniapp/src/pages/fitting/fitting.vue:599",
-        "apps/uniapp/src/pages/fitting/fitting.vue:624",
-        "apps/uniapp/src/pages/fitting/fitting.vue:624"
+        "apps/uniapp/src/components/CompatibilityPanel.vue:58",
+        "apps/uniapp/src/components/CompatibilityPanel.vue:58",
+        "apps/uniapp/src/components/FittingPanel.vue:259",
+        "apps/uniapp/src/components/FittingPanel.vue:259"
       ],
       "note": "uniapp 交付形态中不存在 geo-table（workshop 页面无几何参数明细表；旧 src/styles.css 的 .geo-table 未迁移），故 hover 行态与 tabular-nums 均缺失。",
       "specRef": "docs/spec/视觉打磨规范.md:356"
@@ -471,8 +471,8 @@
         "apps/uniapp/src/App.vue:171",
         "apps/uniapp/src/App.vue:172",
         "apps/uniapp/src/App.vue:173",
-        "按钮类选择器 34 处",
-        "transition 声明 18 条"
+        "按钮类选择器 38 处",
+        "transition 声明 22 条"
       ],
       "note": "无任何 :active 规则、无任何 transition；按钮交互反馈（hover/active/过渡）全缺 → FAIL。",
       "specRef": "docs/spec/视觉打磨规范.md:359"
@@ -487,7 +487,7 @@
         "apps/uniapp/src/App.vue:256",
         "apps/uniapp/src/App.vue:276",
         "apps/uniapp/src/App.vue:277",
-        "--lb-surface token 使用 36 处"
+        "--lb-surface token 使用 44 处"
       ],
       "note": "无任何 :hover 样式，也无 surface token；hover 反馈层整体缺失 → FAIL。",
       "specRef": "docs/spec/视觉打磨规范.md:360"
@@ -499,7 +499,7 @@
       "status": "UNKNOWN",
       "evidence": [
         "apps/uniapp/src/App.vue:267",
-        "apps/uniapp/src/pages/fitting/fitting.vue:321",
+        "apps/uniapp/src/pages/fitting/fitting.vue:331",
         "apps/uniapp/src/pages/hud/hud.vue:139",
         "apps/uniapp/src/lib/bikeScene.ts:1241（motionQuery = matchMedia('(prefers-reduced-motion: reduce)')）",
         "apps/uniapp/src/lib/bikeScene.ts:1242（motionQuery.matches 使用）",
@@ -517,7 +517,7 @@
         "apps/uniapp/src/App.vue:185",
         "apps/uniapp/src/App.vue:186",
         "apps/uniapp/src/App.vue:260",
-        "apps/uniapp/src/pages/fitting/fitting.vue:500"
+        "apps/uniapp/src/components/FittingPanel.vue:309"
       ],
       "note": "无任何 focus-visible / :focus / outline 样式；滑块与 tab 也不存在。浏览器默认 outline 在 uni-app H5 下对 view 不可聚焦元素不生效 → FAIL（键盘可达性缺失）。",
       "specRef": "docs/spec/视觉打磨规范.md:365"

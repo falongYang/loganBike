@@ -36,6 +36,22 @@ function cssHits(re, files = cssFiles) {
   }
   return out;
 }
+function declHits(re, files = cssFiles) {
+  // 跨行匹配完整 CSS 声明（如多行 transition: a 180ms,\n b 120ms;），取声明起始行号；优先于逐行 cssHits，避免把合法的多行声明误判为"缺失时长"。
+  const out = [];
+  const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+  for (const f of files) {
+    const txt = read(f);
+    let m;
+    while ((m = g.exec(txt))) {
+      const before = txt.slice(0, m.index);
+      const line = before.split('\n').length;
+      const text = m[0].replace(/\s+/g, ' ').trim();
+      out.push({ file: rel(f), line, text, match: m[0] });
+    }
+  }
+  return out;
+}
 function srcHits(re, exts = ['.ts', '.vue', '.js']) {
   const out = [];
   for (const f of srcFiles.filter((x) => exts.some((e) => x.endsWith(e)))) {
@@ -356,10 +372,10 @@ add('A6', 'A', 'HUD 数字 2x 截图放大目检（边缘锐利、无重影）',
 }
 // C3 过渡时长集合
 {
-  const tr = cssHits(/transition\s*:\s*[^;]+/);
-  const trd = cssHits(/transition-duration\s*:\s*[^;]+/);
-  const an = cssHits(/animation\s*:\s*[^;]+/);
-  const and = cssHits(/animation-duration\s*:\s*[^;]+/);
+  const tr = declHits(/transition\s*:\s*[^;{}]+/);
+  const trd = declHits(/transition-duration\s*:\s*[^;{}]+/);
+  const an = declHits(/animation\s*:\s*[^;{}]+/);
+  const and = declHits(/animation-duration\s*:\s*[^;{}]+/);
   const all = [...tr, ...trd, ...an, ...and];
   const allowed = new Set([120, 180, 300, 500]);
   const parsedMs = [];

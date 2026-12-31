@@ -1,0 +1,1180 @@
+{
+  "meta": {
+    "generatedAt": "2027-01-01T07:45:28+08:00",
+    "mode": "full（含 tsc --noEmit）",
+    "outBase": "gate-round8",
+    "scripts": [
+      {
+        "script": "tools/acceptance/realism-data.mjs",
+        "exitCode": 0,
+        "ms": 63,
+        "stdoutTail": "[realism-data] loader: esbuild bundle → import (apps/uniapp/node_modules/esbuild) | [realism-data] items=86 scored=63 PASS=63 FAIL=0 PENDING=23 passRate=100.0% | [realism-data] 输出：docs/acceptance/realism-data.json / docs/acceptance/realism-data.md",
+        "stderrHead": ""
+      },
+      {
+        "script": "tools/acceptance/static-gates.mjs",
+        "exitCode": 0,
+        "ms": 66,
+        "stdoutTail": "  PASS    D2 focus-visible 环保留（白 outline + 红 glow）且在新增滑块/tab 上可用 |   PASS    D3 深底上所有文本对比度 ≥4.5:1（text-2 级以上）；装饰性 text-4 不承载信息 | [static-gates] 输出：docs/acceptance/static-gates.json / docs/acceptance/static-gates.md",
+        "stderrHead": ""
+      },
+      {
+        "script": "tools/acceptance/feature-gates.mjs",
+        "exitCode": 0,
+        "ms": 108,
+        "stdoutTail": "  partial  P0-8 分享链接 #b=…&a=… 双段编码 + 旧链接兼容（无 a 段可加载） |   present  P0-9 照片上传入口暂不开放（P1），不出现死入口 | [feature-gates] 输出：docs/acceptance/feature-gates.json / docs/acceptance/feature-gates.md",
+        "stderrHead": ""
+      }
+    ],
+    "missingDeps": [],
+    "tsc": {
+      "skipped": false,
+      "command": "npx tsc --noEmit",
+      "cwd": "apps/uniapp",
+      "exitCode": 0,
+      "ms": 910,
+      "ok": true,
+      "outputHead": "",
+      "error": null
+    },
+    "srcSnapshot": {
+      "algorithm": "sha256(relPath + NUL + content) over apps/uniapp/src (.ts/.vue/.js/.json/.scss/.css)",
+      "startHash": "1e827e69b56a8669bb837db4c0fc4c3906430d9eca5a5893906a204810318232",
+      "endHash": "1e827e69b56a8669bb837db4c0fc4c3906430d9eca5a5893906a204810318232",
+      "fileCount": 25,
+      "stableDuringRun": true
+    },
+    "standard": "tools/acceptance/README.md：≤2% dev PASS；[待核] 不计分；UNKNOWN 不算通过；presence 只是初筛",
+    "subReports": {
+      "realism": "docs/acceptance/realism-data.md",
+      "static": "docs/acceptance/static-gates.md",
+      "feature": "docs/acceptance/feature-gates.md"
+    }
+  },
+  "goals": [
+    {
+      "id": "G1",
+      "title": "① 98% 现实还原度（参数级断言 + 视觉级评分）",
+      "verdict": "FAIL",
+      "failedCount": 0,
+      "unknownCount": 3,
+      "detail": "参数级：可判分 63 项，PASS 63，FAIL 0（通过率 100%），[待核] 23 项不计分；未过项：无。视觉级（权重 45%，V1–V8 solid/metallic/pearl/chameleon/crackle/道路/环境/天气）无法由静态脚本给分，必须目检/实测——本门禁记为 UNKNOWN，UNKNOWN 不算通过；静态 A 组红线 FAIL 0 项（aRedlineClean=true），A 组不干净按规格即拒收。故 98% 判定：FAIL（参数级未全过和/或视觉前置红线未清）。"
+    },
+    {
+      "id": "G2",
+      "title": "② 所有功能开发完成",
+      "verdict": "FAIL",
+      "failedCount": 39,
+      "unknownCount": 0,
+      "detail": "静态符号 presence 初筛（apps/uniapp/src）：F-NEW-001..012 present 2/12（missing 7，partial 3）——P0 项：F-NEW-001=present，F-NEW-002=present；角色形象 P0 9 条：P0-1=missing，P0-2=missing，P0-3=missing，P0-4=missing，P0-5=missing，P0-6=missing，P0-7=missing，P0-8=partial，P0-9=present；视角与人物管理 AC 23 条 present 2，第一人称（AC-1.1..1.5）、riderGroup/IK（AC-R.1..6）全部 missing/partial；注意：presence 只是初筛，present ≠ 行为通过，全部条目仍需 e2e 动态断言与人工目检。"
+    },
+    {
+      "id": "G3",
+      "title": "③ 所有页面元素细节 100% 完善",
+      "verdict": "FAIL",
+      "failedCount": 12,
+      "unknownCount": 3,
+      "detail": "视觉静态门禁 37 项：PASS 34 / FAIL 0 / UNKNOWN 3（通过率 91.9%）；A 组红线 FAIL 0、B 组 3D 打磨 FAIL 0、C 组组件规范 FAIL 0、D 组可访问性 FAIL 0；C 组：无 --lb-* token、圆角/阴影/时长 token 未落地、全来源 0 条 :hover/:active/transition/focus-visible/backdrop-filter；页面元素：workshop 缺少几何对比表/聚焦/查看模式/自动旋转/摄影/保存/指标悬浮/Toast；paint 缺少三页签/配色分区/色值/分拼/漆料/LOGO；fitting/hud 无任何交互元素（占位页）。另 3 项需目检/实测（HUD 2x 截图、paint 渐变 banding、CSS reduced-motion），不计通过。"
+    }
+  ],
+  "blockerSummary": {
+    "total": 53,
+    "bySeverity": {
+      "P0": 29,
+      "P1": 14,
+      "P2": 10
+    },
+    "top10": [
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-3.2",
+        "title": "FOV 随速度 40°→52° 连续过渡（presence=missing）",
+        "evidence": "FOV 动态过渡:0 命中",
+        "note": "相机 FOV 在构造时固定 40°（bikeScene.ts，约 L1005），全程无 fov 赋值/插值 → 缺失。"
+      },
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-3.3",
+        "title": "摇车时镜头侧向偏摆 ≤0.3m 且与车体同频（presence=partial）",
+        "evidence": "镜头侧向偏摆随摇车:0 命中；车体摆幅 swayAmp:apps/uniapp/src/lib/bikeScene.ts:2215",
+        "note": "仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts，约 L2215-2216），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。"
+      },
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-3.4",
+        "title": "超车镜头 1.2s 完成、20s 内不重复、reducedMotion 下不触发（presence=missing）",
+        "evidence": "超车镜头逻辑:0 命中",
+        "note": ""
+      },
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-1.1",
+        "title": "第一人称可见把横/缠带与前轮上缘（截帧目检）（presence=missing）",
+        "evidence": "firstPerson 模式:0 命中",
+        "note": ""
+      },
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-1.2",
+        "title": "第一人称视点与 stemEnd 偏差 ≤0.06m，换车架随几何移动（presence=partial）",
+        "evidence": "firstPerson 视点:0 命中；stemEnd 锚点:apps/uniapp/src/lib/bikeScene.ts:1709",
+        "note": ""
+      },
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-1.3",
+        "title": "坡度 ±2% 俯仰 0.8°±0.1°，90rpm 无明显抖屏（presence=missing）",
+        "evidence": "firstPerson 模式:0 命中；坡度俯仰:0 命中",
+        "note": ""
+      },
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-1.4",
+        "title": "第一人称下骑手头部网格不可见，手臂/膝部可见（presence=missing）",
+        "evidence": "firstPerson 模式:0 命中；骑手头部网格:0 命中",
+        "note": ""
+      },
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-1.5",
+        "title": "第一人称只显示速度/心率/能量，切换一帧内生效（presence=missing）",
+        "evidence": "firstPerson 模式:0 命中；视角联动 HUD:0 命中",
+        "note": ""
+      },
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-S.1",
+        "title": "任意两模式切换 0.8s±0.05s smoothstep，位置与 target 同步（presence=partial）",
+        "evidence": "0.8s 时长:0 命中",
+        "note": ""
+      },
+      {
+        "severity": "P0",
+        "category": "视角/人物 AC",
+        "id": "AC-S.2",
+        "title": "FOV 与位置共用同一 t，40↔72 无突变（presence=missing）",
+        "evidence": "FOV 过渡写入:0 命中",
+        "note": ""
+      }
+    ]
+  },
+  "blockers": [
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-3.2",
+      "title": "FOV 随速度 40°→52° 连续过渡（presence=missing）",
+      "evidence": "FOV 动态过渡:0 命中",
+      "note": "相机 FOV 在构造时固定 40°（bikeScene.ts，约 L1005），全程无 fov 赋值/插值 → 缺失。"
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-3.3",
+      "title": "摇车时镜头侧向偏摆 ≤0.3m 且与车体同频（presence=partial）",
+      "evidence": "镜头侧向偏摆随摇车:0 命中；车体摆幅 swayAmp:apps/uniapp/src/lib/bikeScene.ts:2215",
+      "note": "仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts，约 L2215-2216），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。"
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-3.4",
+      "title": "超车镜头 1.2s 完成、20s 内不重复、reducedMotion 下不触发（presence=missing）",
+      "evidence": "超车镜头逻辑:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-1.1",
+      "title": "第一人称可见把横/缠带与前轮上缘（截帧目检）（presence=missing）",
+      "evidence": "firstPerson 模式:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-1.2",
+      "title": "第一人称视点与 stemEnd 偏差 ≤0.06m，换车架随几何移动（presence=partial）",
+      "evidence": "firstPerson 视点:0 命中；stemEnd 锚点:apps/uniapp/src/lib/bikeScene.ts:1709",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-1.3",
+      "title": "坡度 ±2% 俯仰 0.8°±0.1°，90rpm 无明显抖屏（presence=missing）",
+      "evidence": "firstPerson 模式:0 命中；坡度俯仰:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-1.4",
+      "title": "第一人称下骑手头部网格不可见，手臂/膝部可见（presence=missing）",
+      "evidence": "firstPerson 模式:0 命中；骑手头部网格:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-1.5",
+      "title": "第一人称只显示速度/心率/能量，切换一帧内生效（presence=missing）",
+      "evidence": "firstPerson 模式:0 命中；视角联动 HUD:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-S.1",
+      "title": "任意两模式切换 0.8s±0.05s smoothstep，位置与 target 同步（presence=partial）",
+      "evidence": "0.8s 时长:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-S.2",
+      "title": "FOV 与位置共用同一 t，40↔72 无突变（presence=missing）",
+      "evidence": "FOV 过渡写入:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-S.3",
+      "title": "切换前后遥测连续（speed 差 ≤0.5km/h，dist 单调不减）（presence=missing）",
+      "evidence": "切换遥测保持:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-S.4",
+      "title": "C 键与 HUD 按钮均按 follow→front→firstPerson 循环（presence=partial）",
+      "evidence": "三模式循环:0 命中；现有 setRideCamera（2 态）:apps/uniapp/src/lib/bikeScene.ts:2181",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-S.6",
+      "title": "prefers-reduced-motion 时视角切换硬切（≤1 帧）（presence=partial）",
+      "evidence": "reducedMotion 视角切换硬切:0 命中；场景层 reducedMotion 硬切（仅跟拍 lerp）:apps/uniapp/src/lib/bikeScene.ts:1855",
+      "note": "场景层骑行跟拍 lerp 有 reducedMotion ? 1 硬切（bikeScene.ts，约 L2225）；但三模式相机切换本身不存在。"
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-V.1",
+      "title": "四个 rider 预设机位 tweenCamera 0.65s 到位，拖拽可打断（presence=partial）",
+      "evidence": "四个 rider 预设机位:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-V.2",
+      "title": "人物编辑面板预览位切换后 3D 视图与预设 target 一致（presence=missing）",
+      "evidence": "人物编辑预览位:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-R.1",
+      "title": "cadence 90rpm 时脚踏 0.667s±0.03s 过下止点，腿部 IK 无穿模（presence=missing）",
+      "evidence": "骑手腿部 IK:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-R.2",
+      "title": "摇车臀部离鞍、躯干前倾，松开 1s 内回坐姿（presence=missing）",
+      "evidence": "骑手摇车姿态:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-R.3",
+      "title": "天气切换后骑手材质明暗符合 §4.5 规格（presence=missing）",
+      "evidence": "骑手材质矩阵:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-R.4",
+      "title": "RiderProfile CRUD + 默认接替 + localStorage 回读一致（presence=missing）",
+      "evidence": "RiderProfile 存储:0 命中；CRUD 函数:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-R.5",
+      "title": "heightCm 150→195 第一人称视点眼高差 ≥0.15m 无穿模（presence=missing）",
+      "evidence": "身高→眼高映射:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "视角/人物 AC",
+      "id": "AC-R.6",
+      "title": "爆炸视图下 riderGroup 不可见，回到 full/detail 恢复（presence=missing）",
+      "evidence": "爆炸视图隐藏骑手:0 命中",
+      "note": ""
+    },
+    {
+      "severity": "P0",
+      "category": "角色形象系统 P0",
+      "id": "P0-1",
+      "title": "AvatarConfig 数据模型与 clamp 校验（src/avatar/types.ts + clamp）（presence=missing）",
+      "evidence": "AvatarConfig 类型:0 命中；avatar clamp 校验:0 命中"
+    },
+    {
+      "severity": "P0",
+      "category": "角色形象系统 P0",
+      "id": "P0-2",
+      "title": "程序化人体渲染器：身体/头部/五官/装备全参数可渲染（presence=missing）",
+      "evidence": "程序化人体渲染器:0 命中"
+    },
+    {
+      "severity": "P0",
+      "category": "角色形象系统 P0",
+      "id": "P0-3",
+      "title": "捏捏编辑器 UI：滑块/预设/随机生成（可复现 seed）（presence=missing）",
+      "evidence": "捏捏编辑器 UI:0 命中"
+    },
+    {
+      "severity": "P0",
+      "category": "角色形象系统 P0",
+      "id": "P0-4",
+      "title": "3 个默认预设模板，logan-club 为默认形象（presence=missing）",
+      "evidence": "logan-club 预设:0 命中"
+    },
+    {
+      "severity": "P0",
+      "category": "角色形象系统 P0",
+      "id": "P0-5",
+      "title": "AvatarStore：CRUD + 默认形象保护 + JSON 导入导出（非法条目跳过并计数）（presence=missing）",
+      "evidence": "AvatarStore 存储与键:0 命中"
+    },
+    {
+      "severity": "P0",
+      "category": "角色形象系统 P0",
+      "id": "P0-6",
+      "title": "HUD 视角静态骑行姿态呈现，形象可切换（presence=missing）",
+      "evidence": "骑手 3D 组:0 命中；静态骑行姿态:0 命中"
+    },
+    {
+      "severity": "P0",
+      "category": "角色形象系统 P0",
+      "id": "P0-7",
+      "title": "jersey 与 PaintConfig 单向联动（usePaintLink 默认 true）（presence=missing）",
+      "evidence": "usePaintLink 联动:0 命中"
+    },
+    {
+      "severity": "P0",
+      "category": "角色形象系统 P0",
+      "id": "P0-8",
+      "title": "分享链接 #b=…&a=… 双段编码 + 旧链接兼容（无 a 段可加载）（presence=partial）",
+      "evidence": "a= 形象段编码:0 命中；旧 #b= 编解码:apps/uniapp/src/App.vue:4"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-APP-003",
+      "title": "指标悬浮明细（presence=missing）",
+      "evidence": "悬浮/点击明细入口:0 命中"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-WORKSHOP-005",
+      "title": "齿比实验室（presence=missing）",
+      "evidence": "齿比实验室 UI:0 命中；齿比计算函数:0 命中"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-WORKSHOP-006",
+      "title": "部件聚焦（presence=partial）",
+      "evidence": "聚焦 UI 控件:0 命中；场景层 focus():apps/uniapp/src/lib/bikeScene.ts:1973"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-WORKSHOP-007",
+      "title": "查看模式（整车/分解）（presence=partial）",
+      "evidence": "查看模式 UI:0 命中；场景层 setViewMode():apps/uniapp/src/lib/bikeScene.ts:1958"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-WORKSHOP-008",
+      "title": "自动旋转（presence=partial）",
+      "evidence": "自动旋转 UI:0 命中；场景层 setAutoRotate():apps/uniapp/src/lib/bikeScene.ts:1995"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-WORKSHOP-009",
+      "title": "摄影 PNG（presence=partial）",
+      "evidence": "快照按钮 UI:0 命中；场景层 snapshot():apps/uniapp/src/lib/bikeScene.ts:2248"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-PAINT-001",
+      "title": "三页签（presence=missing）",
+      "evidence": "涂装三页签:0 命中"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-PAINT-003",
+      "title": "配色分区（presence=missing）",
+      "evidence": "分区选择 UI:0 命中"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-PAINT-004",
+      "title": "色值编辑（presence=missing）",
+      "evidence": "HEX/色值输入:0 命中"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-PAINT-005",
+      "title": "分拼设计（presence=partial）",
+      "evidence": "分拼 UI:0 命中；SplitMode 类型:apps/uniapp/src/lib/types.ts:9"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-PAINT-006",
+      "title": "漆料与漆面（presence=partial）",
+      "evidence": "漆料/漆面选择 UI:0 命中；数据模型/场景层 applyPaint 支持 material/finish:apps/uniapp/src/lib/bikeScene.ts:1763"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-PAINT-007",
+      "title": "LOGO 独立着色（presence=partial）",
+      "evidence": "LOGO 独立着色 UI:0 命中；PaintZone 含 logo:apps/uniapp/src/lib/types.ts:6"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-PAINT-008",
+      "title": "交换主副色 / 重置涂装（presence=partial）",
+      "evidence": "交换主副色按钮:0 命中"
+    },
+    {
+      "severity": "P1",
+      "category": "现状规格缺口",
+      "id": "F-DATA-003",
+      "title": "方案命名（presence=partial）",
+      "evidence": "命名输入 UI:0 命中"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-003",
+      "title": "方案导出（JSON/规格卡 PNG/文本清单）（presence=missing）",
+      "evidence": "导出函数/UI:0 命中"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-004",
+      "title": "试骑数据对比（presence=missing）",
+      "evidence": "RideResult/成绩对比:0 命中"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-005",
+      "title": "角色系统（契合度评分）（presence=missing）",
+      "evidence": "RoleId / 契合度评分:0 命中"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-006",
+      "title": "天气物理联动（presence=partial）",
+      "evidence": "侧风/抓地物理联动:0 命中；catalog crosswind 字段:apps/uniapp/src/lib/catalog.ts:90"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-007",
+      "title": "真实飞轮级差（cogs: number[]）（presence=missing）",
+      "evidence": "cogs: number[] 显式级差:0 命中"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-008",
+      "title": "撤销 / 重做（presence=missing）",
+      "evidence": "历史栈/撤销重做:0 命中"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-009",
+      "title": "分享链接粘贴导入（presence=partial）",
+      "evidence": "粘贴导入 UI:0 命中；share.ts decodeBuildState:apps/uniapp/src/App.vue:4"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-010",
+      "title": "车库管理增强（重命名/排序/筛选/删除确认）（presence=missing）",
+      "evidence": "重命名/排序/筛选/确认:0 命中"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-011",
+      "title": "车把 / 码表 / 码表架分类开放（presence=partial）",
+      "evidence": "三类数据模型/ID 字段:0 命中；cockpit 分组（3D 现有）:apps/uniapp/src/lib/bikeScene.ts:1212"
+    },
+    {
+      "severity": "P2",
+      "category": "F-NEW 新功能",
+      "id": "F-NEW-012",
+      "title": "HUD 成就与单圈提示（presence=missing）",
+      "evidence": "成就判定/提示:0 命中"
+    }
+  ],
+  "manualChecks": [
+    "【静态 UNKNOWN】A6 HUD 数字 2x 截图放大目检（边缘锐利、无重影） —— apps/uniapp/src 下 11 个 .vue/.css/.scss；DOM 文本由浏览器按 DPR 栅格化（renderer DPR clamp 见 apps/uniapp/src/lib/bikeScene.ts:624）",
+    "【静态 UNKNOWN】A8 paint 渐变分界处无色阶 banding（1024 高或抖动处理后目检） —— apps/uniapp/src/lib/bikeScene.ts:576–810（paint 画布 1024×256）",
+    "【静态 UNKNOWN】D1 prefers-reduced-motion 下：3D 补间直落终点、toast/swatch 无动画、rec-pulse 停止 —— apps/uniapp/src/App.vue:267；apps/uniapp/src/pages/fitting/fitting.vue:331；apps/uniapp/src/pages/hud/hud.vue:139；apps/uniapp/src/lib/bikeScene.ts:1241（motionQuery = matchMedia('(prefers-reduced-motion: reduce)')）；apps/uniapp/src/lib/bikeScene.ts:1242（motionQuer",
+    "【静态 PASS 但含目检/实测要求】A1 全局 CSS 无 font-size <10px（rpx 换算：375px 视口 1rpx=0.5px） —— 注：按 375px 基准换算，20rpx=10px 恰达红线；更窄屏（<375px）会缩到 <10px，需实测。全部 unit 为 rpx：rpx/px。",
+    "【静态 PASS 但含目检/实测要求】A2 bikeScene.ts 内所有 CanvasTexture 的 anisotropy >= 8 —— 注：实测 CanvasTexture 实例 5 个（paint/logo/radial/contact），仅 18 处赋值 anisotropy，其中 0 处 <8；-13 个贴图未设 anisotropy。规格 §五 A2 写\"五处\"，代码实际为 4 个 CanvasTexture 实例（规格与代码计数不符）。",
+    "【静态 PASS 但含目检/实测要求】A4 接触阴影源贴图 ≥512×256 —— 注：实测 512×256，低于红线 512×256",
+    "【静态 PASS 但含目检/实测要求】B2 ACES tone mapping + SRGB 输出不变，截图色彩无过曝死白/死黑 —— 注：静态确认 ACES + SRGB 均保留（配置级 PASS）；\"无过曝死白/死黑\"的截图色彩观感本身需目检，视觉级判定仍归 UNKNOWN。",
+    "【静态 PASS 但含目检/实测要求】B3 车漆有 clearcoat 高光反射（旋转车身时高光滑过表面） —— 注：paintMaterial 为 MeshPhysicalMaterial 且 set clearcoat/clearcoatRoughness；applyPaint 按 finish 调整 clearcoat。高光\"滑过表面\"的观感需目检（UNKNOWN）。",
+    "【静态 PASS 但含目检/实测要求】B5 车架管为翼型/Kamm-tail 截面，无椭圆压扁感；管接头无 hard seam 黑缝 —— 注：主车架 aero 管走 aeroTubeGeometry（Kamm-tail 截面），接头以 roundedJoint 圆角过渡遮 hard seam；若仍为旧椭圆缩放 geometry.scale(1,1,1.35) 判 FAIL。观感需目检。",
+    "【静态 PASS 但含目检/实测要求】B6 齿盘齿形平滑（渐开线近似 + 倒角），无折线锯齿反光闪点 —— 注：齿形为 20° 压力角渐开线近似，倒角 已开启；闪点观感需目检但几何以代码为准。",
+    "【静态 PASS 但含目检/实测要求】B12 路面有沥青颗粒纹理，非纯色塑料感 —— 注：路面材质 带 map+normalMap+roughnessMap（程序化沥青纹理）；颗粒密度与观感需目检。",
+    "【静态 PASS 但含目检/实测要求】B13 天气切换（sunny→dusk→rain）为插值过渡（≥400ms），无硬切闪变 —— 注：天气以 0.8s smoothstep 插值（lerpColors + 标量插值），reduced-motion 直落终点；实际过渡观感需目检。",
+    "【静态 PASS 但含目检/实测要求】B14 阴影无锯齿（2048 shadow map + normalBias 0.02 下软边） —— 注：静态配置到位（2048×2048 + normalBias 0.02 + PCFSoftShadowMap）；软边观感需目检（UNKNOWN 部分）。",
+    "【视觉级 V1–V8】solid / metallic / pearl / chameleon / crackle / 道路 / 环境 / 天气 视觉评分（权重 45%）无法静态取证，需浏览器实渲染截图评分（视觉打磨规范 §五 A/B + 现实还原规格 §7）。",
+    "【动态 e2e】F-NEW-001/002 行为、F-WORKSHOP-006..010 场景交互、F-DATA-001..003 车库/分享、F-PAINT 分区/分拼着色结果、F-HUD 遥测/录制——需真实浏览器 e2e 与人工目检；仓库内仅有根 tests/{catalog,share}.test.ts、e2e.cjs（针对旧 src）与 apps/uniapp/scripts/smoke.cjs（5 页签冒烟，需要 dev server），无覆盖新功能的测试。",
+    "【视角 AC 动态项】AC-3.1 急刹 1.5s 稳定无过冲、AC-3.3 镜头侧摆 ≤0.3m、AC-S.1 0.8s±0.05s smoothstep、AC-S.3 遥测连续、AC-S.5 PNG/WebM 实际内容、AC-V.1 拖拽打断 tween —— 均需动态录制/采样实测。",
+    "【运行时性能与目检】CanvasTexture 锐度/HUD 数字 2x 截图、paint 渐变 1024 高 banding、prefers-reduced-motion 下 3D 补间（CSS 侧 0 条媒体查询）、DPR clamp 仅 min(dpr,2) 无 <480px→3 分支、本机 DPR 与 setPixelRatio 实际生效值需实测。"
+  ],
+  "contradictions": [
+    "角色形象系统规格（未实现、全为规划）与功能细化清单 §3 F-NEW-005（角色系统：冲刺手/爬坡手权重评分）不是同一系统：前者为 3D 形象捏人，后者为角色契合度评分；验收时需分别计分，不能互相抵扣",
+    "现状规格（功能细化清单 §2）要求 4 视图（AppView 4 值）与 tabBar 4 页签，但交付形态 apps/uniapp/src/pages.json 注册 5 个页（新增 pages/role/role），role 页在规格中无对应页面定义 → 页面数与视图模型不一致，需交付总裁决。",
+    "规格 A 组红线 vs 3D 打磨项：B3（clearcoat）与 B14（2048 shadow map）静态 PASS 仅代表代码参数达标，画面观感仍需目检。"
+  ],
+  "staleCatalogColumnMismatches": [],
+  "snapshots": {
+    "realism": {
+      "summary": {
+        "totalItems": 86,
+        "scored": 63,
+        "pass": 63,
+        "fail": 0,
+        "pending": 23,
+        "passRateScored": 100,
+        "hardFixCount": 0,
+        "groups": {
+          "geometry": {
+            "total": 30,
+            "scored": 30,
+            "pass": 30,
+            "fail": 0,
+            "pending": 0
+          },
+          "frame-weight": {
+            "total": 6,
+            "scored": 4,
+            "pass": 4,
+            "fail": 0,
+            "pending": 2
+          },
+          "wheels": {
+            "total": 38,
+            "scored": 17,
+            "pass": 17,
+            "fail": 0,
+            "pending": 21
+          },
+          "groupset-teeth": {
+            "total": 8,
+            "scored": 8,
+            "pass": 8,
+            "fail": 0,
+            "pending": 0
+          },
+          "groupset-weight": {
+            "total": 4,
+            "scored": 4,
+            "pass": 4,
+            "fail": 0,
+            "pending": 0
+          }
+        }
+      },
+      "failures": []
+    },
+    "static": {
+      "summary": {
+        "total": 37,
+        "pass": 34,
+        "fail": 0,
+        "unknown": 3,
+        "passRate": 91.9,
+        "aRedlineClean": true,
+        "groups": {
+          "A": {
+            "total": 9,
+            "pass": 7,
+            "fail": 0,
+            "unknown": 2
+          },
+          "B": {
+            "total": 15,
+            "pass": 15,
+            "fail": 0,
+            "unknown": 0
+          },
+          "C": {
+            "total": 10,
+            "pass": 10,
+            "fail": 0,
+            "unknown": 0
+          },
+          "D": {
+            "total": 3,
+            "pass": 2,
+            "fail": 0,
+            "unknown": 1
+          }
+        }
+      },
+      "failed": [],
+      "unknown": [
+        {
+          "id": "A6",
+          "group": "A",
+          "title": "HUD 数字 2x 截图放大目检（边缘锐利、无重影）",
+          "evidence": [
+            "apps/uniapp/src 下 11 个 .vue/.css/.scss；DOM 文本由浏览器按 DPR 栅格化（renderer DPR clamp 见 apps/uniapp/src/lib/bikeScene.ts:624）"
+          ]
+        },
+        {
+          "id": "A8",
+          "group": "A",
+          "title": "paint 渐变分界处无色阶 banding（1024 高或抖动处理后目检）",
+          "evidence": [
+            "apps/uniapp/src/lib/bikeScene.ts:576–810（paint 画布 1024×256）"
+          ]
+        },
+        {
+          "id": "D1",
+          "group": "D",
+          "title": "prefers-reduced-motion 下：3D 补间直落终点、toast/swatch 无动画、rec-pulse 停止",
+          "evidence": [
+            "apps/uniapp/src/App.vue:267",
+            "apps/uniapp/src/pages/fitting/fitting.vue:331",
+            "apps/uniapp/src/pages/hud/hud.vue:139",
+            "apps/uniapp/src/lib/bikeScene.ts:1241（motionQuery = matchMedia('(prefers-reduced-motion: reduce)')）",
+            "apps/uniapp/src/lib/bikeScene.ts:1242（motionQuery.matches 使用）",
+            "apps/uniapp/src/lib/bikeScene.ts:1914（motionQuery.matches 使用）"
+          ]
+        }
+      ]
+    },
+    "feature": {
+      "summary": {
+        "total": 81,
+        "present": 28,
+        "partial": 19,
+        "missing": 34,
+        "presenceRate": 34.6,
+        "byCategory": {
+          "app": {
+            "total": 4,
+            "present": 3,
+            "partial": 0,
+            "missing": 1
+          },
+          "workshop": {
+            "total": 10,
+            "present": 5,
+            "partial": 4,
+            "missing": 1
+          },
+          "paint": {
+            "total": 8,
+            "present": 1,
+            "partial": 4,
+            "missing": 3
+          },
+          "fitting": {
+            "total": 6,
+            "present": 6,
+            "partial": 0,
+            "missing": 0
+          },
+          "hud": {
+            "total": 6,
+            "present": 6,
+            "partial": 0,
+            "missing": 0
+          },
+          "data": {
+            "total": 3,
+            "present": 2,
+            "partial": 1,
+            "missing": 0
+          },
+          "new": {
+            "total": 12,
+            "present": 2,
+            "partial": 3,
+            "missing": 7
+          },
+          "ac": {
+            "total": 23,
+            "present": 2,
+            "partial": 6,
+            "missing": 15
+          },
+          "role": {
+            "total": 9,
+            "present": 1,
+            "partial": 1,
+            "missing": 7
+          }
+        }
+      },
+      "byId": {
+        "F-APP-001": {
+          "status": "present",
+          "title": "视图导航",
+          "level": "现状"
+        },
+        "F-APP-002": {
+          "status": "present",
+          "title": "摘要计算与展示",
+          "level": "现状"
+        },
+        "F-APP-003": {
+          "status": "missing",
+          "title": "指标悬浮明细",
+          "level": "现状"
+        },
+        "F-APP-004": {
+          "status": "present",
+          "title": "Toast 反馈",
+          "level": "现状"
+        },
+        "F-WORKSHOP-001": {
+          "status": "present",
+          "title": "车架选择",
+          "level": "现状"
+        },
+        "F-WORKSHOP-002": {
+          "status": "present",
+          "title": "几何对比表",
+          "level": "现状"
+        },
+        "F-WORKSHOP-003": {
+          "status": "present",
+          "title": "套件选择",
+          "level": "现状"
+        },
+        "F-WORKSHOP-004": {
+          "status": "present",
+          "title": "前后轮独立选择",
+          "level": "现状"
+        },
+        "F-WORKSHOP-005": {
+          "status": "missing",
+          "title": "齿比实验室",
+          "level": "现状"
+        },
+        "F-WORKSHOP-006": {
+          "status": "partial",
+          "title": "部件聚焦",
+          "level": "现状"
+        },
+        "F-WORKSHOP-007": {
+          "status": "partial",
+          "title": "查看模式（整车/分解）",
+          "level": "现状"
+        },
+        "F-WORKSHOP-008": {
+          "status": "partial",
+          "title": "自动旋转",
+          "level": "现状"
+        },
+        "F-WORKSHOP-009": {
+          "status": "partial",
+          "title": "摄影 PNG",
+          "level": "现状"
+        },
+        "F-WORKSHOP-010": {
+          "status": "present",
+          "title": "方案保存入口",
+          "level": "现状"
+        },
+        "F-PAINT-001": {
+          "status": "missing",
+          "title": "三页签",
+          "level": "现状"
+        },
+        "F-PAINT-002": {
+          "status": "present",
+          "title": "涂装预设",
+          "level": "现状"
+        },
+        "F-PAINT-003": {
+          "status": "missing",
+          "title": "配色分区",
+          "level": "现状"
+        },
+        "F-PAINT-004": {
+          "status": "missing",
+          "title": "色值编辑",
+          "level": "现状"
+        },
+        "F-PAINT-005": {
+          "status": "partial",
+          "title": "分拼设计",
+          "level": "现状"
+        },
+        "F-PAINT-006": {
+          "status": "partial",
+          "title": "漆料与漆面",
+          "level": "现状"
+        },
+        "F-PAINT-007": {
+          "status": "partial",
+          "title": "LOGO 独立着色",
+          "level": "现状"
+        },
+        "F-PAINT-008": {
+          "status": "partial",
+          "title": "交换主副色 / 重置涂装",
+          "level": "现状"
+        },
+        "F-FITTING-001": {
+          "status": "present",
+          "title": "天气场景",
+          "level": "现状"
+        },
+        "F-FITTING-002": {
+          "status": "present",
+          "title": "试装模式与分类",
+          "level": "现状"
+        },
+        "F-FITTING-003": {
+          "status": "present",
+          "title": "配件卡带",
+          "level": "现状"
+        },
+        "F-FITTING-004": {
+          "status": "present",
+          "title": "试装差值对比",
+          "level": "现状"
+        },
+        "F-FITTING-005": {
+          "status": "present",
+          "title": "确认 / 取消 / Esc",
+          "level": "现状"
+        },
+        "F-FITTING-006": {
+          "status": "present",
+          "title": "当前配置与侧风",
+          "level": "现状"
+        },
+        "F-HUD-001": {
+          "status": "present",
+          "title": "开始 / 结束试骑",
+          "level": "现状"
+        },
+        "F-HUD-002": {
+          "status": "present",
+          "title": "键盘控制与遥测",
+          "level": "现状"
+        },
+        "F-HUD-003": {
+          "status": "present",
+          "title": "HUD 数据卡",
+          "level": "现状"
+        },
+        "F-HUD-004": {
+          "status": "present",
+          "title": "环境与侧风",
+          "level": "现状"
+        },
+        "F-HUD-005": {
+          "status": "present",
+          "title": "骑行录制",
+          "level": "现状"
+        },
+        "F-HUD-006": {
+          "status": "present",
+          "title": "骑行相机",
+          "level": "现状"
+        },
+        "F-DATA-001": {
+          "status": "present",
+          "title": "本地车库（保存/载入/删除）",
+          "level": "现状"
+        },
+        "F-DATA-002": {
+          "status": "present",
+          "title": "分享链接",
+          "level": "现状"
+        },
+        "F-DATA-003": {
+          "status": "partial",
+          "title": "方案命名",
+          "level": "现状"
+        },
+        "F-NEW-001": {
+          "status": "present",
+          "title": "Fitting 贴合建议",
+          "level": "P0"
+        },
+        "F-NEW-002": {
+          "status": "present",
+          "title": "组装兼容性检查",
+          "level": "P0"
+        },
+        "F-NEW-003": {
+          "status": "missing",
+          "title": "方案导出（JSON/规格卡 PNG/文本清单）",
+          "level": "P1"
+        },
+        "F-NEW-004": {
+          "status": "missing",
+          "title": "试骑数据对比",
+          "level": "P1"
+        },
+        "F-NEW-005": {
+          "status": "missing",
+          "title": "角色系统（契合度评分）",
+          "level": "P1"
+        },
+        "F-NEW-006": {
+          "status": "partial",
+          "title": "天气物理联动",
+          "level": "P2"
+        },
+        "F-NEW-007": {
+          "status": "missing",
+          "title": "真实飞轮级差（cogs: number[]）",
+          "level": "P2"
+        },
+        "F-NEW-008": {
+          "status": "missing",
+          "title": "撤销 / 重做",
+          "level": "P2"
+        },
+        "F-NEW-009": {
+          "status": "partial",
+          "title": "分享链接粘贴导入",
+          "level": "P2"
+        },
+        "F-NEW-010": {
+          "status": "missing",
+          "title": "车库管理增强（重命名/排序/筛选/删除确认）",
+          "level": "P1"
+        },
+        "F-NEW-011": {
+          "status": "partial",
+          "title": "车把 / 码表 / 码表架分类开放",
+          "level": "P2"
+        },
+        "F-NEW-012": {
+          "status": "missing",
+          "title": "HUD 成就与单圈提示",
+          "level": "P2"
+        },
+        "AC-3.1": {
+          "status": "present",
+          "title": "跟拍机位每帧 1-exp(-dt·4) 收敛，急刹后 1.5s 稳定无过冲",
+          "level": "视角"
+        },
+        "AC-3.2": {
+          "status": "missing",
+          "title": "FOV 随速度 40°→52° 连续过渡",
+          "level": "视角"
+        },
+        "AC-3.3": {
+          "status": "partial",
+          "title": "摇车时镜头侧向偏摆 ≤0.3m 且与车体同频",
+          "level": "视角"
+        },
+        "AC-3.4": {
+          "status": "missing",
+          "title": "超车镜头 1.2s 完成、20s 内不重复、reducedMotion 下不触发",
+          "level": "视角"
+        },
+        "AC-1.1": {
+          "status": "missing",
+          "title": "第一人称可见把横/缠带与前轮上缘（截帧目检）",
+          "level": "视角"
+        },
+        "AC-1.2": {
+          "status": "partial",
+          "title": "第一人称视点与 stemEnd 偏差 ≤0.06m，换车架随几何移动",
+          "level": "视角"
+        },
+        "AC-1.3": {
+          "status": "missing",
+          "title": "坡度 ±2% 俯仰 0.8°±0.1°，90rpm 无明显抖屏",
+          "level": "视角"
+        },
+        "AC-1.4": {
+          "status": "missing",
+          "title": "第一人称下骑手头部网格不可见，手臂/膝部可见",
+          "level": "视角"
+        },
+        "AC-1.5": {
+          "status": "missing",
+          "title": "第一人称只显示速度/心率/能量，切换一帧内生效",
+          "level": "视角"
+        },
+        "AC-S.1": {
+          "status": "partial",
+          "title": "任意两模式切换 0.8s±0.05s smoothstep，位置与 target 同步",
+          "level": "视角"
+        },
+        "AC-S.2": {
+          "status": "missing",
+          "title": "FOV 与位置共用同一 t，40↔72 无突变",
+          "level": "视角"
+        },
+        "AC-S.3": {
+          "status": "missing",
+          "title": "切换前后遥测连续（speed 差 ≤0.5km/h，dist 单调不减）",
+          "level": "视角"
+        },
+        "AC-S.4": {
+          "status": "partial",
+          "title": "C 键与 HUD 按钮均按 follow→front→firstPerson 循环",
+          "level": "视角"
+        },
+        "AC-S.5": {
+          "status": "present",
+          "title": "两种视角摄影 PNG 非空；录制中切换视角 WebM 可播放",
+          "level": "视角"
+        },
+        "AC-S.6": {
+          "status": "partial",
+          "title": "prefers-reduced-motion 时视角切换硬切（≤1 帧）",
+          "level": "视角"
+        },
+        "AC-V.1": {
+          "status": "partial",
+          "title": "四个 rider 预设机位 tweenCamera 0.65s 到位，拖拽可打断",
+          "level": "视角"
+        },
+        "AC-V.2": {
+          "status": "missing",
+          "title": "人物编辑面板预览位切换后 3D 视图与预设 target 一致",
+          "level": "视角"
+        },
+        "AC-R.1": {
+          "status": "missing",
+          "title": "cadence 90rpm 时脚踏 0.667s±0.03s 过下止点，腿部 IK 无穿模",
+          "level": "骑手"
+        },
+        "AC-R.2": {
+          "status": "missing",
+          "title": "摇车臀部离鞍、躯干前倾，松开 1s 内回坐姿",
+          "level": "骑手"
+        },
+        "AC-R.3": {
+          "status": "missing",
+          "title": "天气切换后骑手材质明暗符合 §4.5 规格",
+          "level": "骑手"
+        },
+        "AC-R.4": {
+          "status": "missing",
+          "title": "RiderProfile CRUD + 默认接替 + localStorage 回读一致",
+          "level": "骑手"
+        },
+        "AC-R.5": {
+          "status": "missing",
+          "title": "heightCm 150→195 第一人称视点眼高差 ≥0.15m 无穿模",
+          "level": "骑手"
+        },
+        "AC-R.6": {
+          "status": "missing",
+          "title": "爆炸视图下 riderGroup 不可见，回到 full/detail 恢复",
+          "level": "骑手"
+        },
+        "P0-1": {
+          "status": "missing",
+          "title": "AvatarConfig 数据模型与 clamp 校验（src/avatar/types.ts + clamp）",
+          "level": "P0"
+        },
+        "P0-2": {
+          "status": "missing",
+          "title": "程序化人体渲染器：身体/头部/五官/装备全参数可渲染",
+          "level": "P0"
+        },
+        "P0-3": {
+          "status": "missing",
+          "title": "捏捏编辑器 UI：滑块/预设/随机生成（可复现 seed）",
+          "level": "P0"
+        },
+        "P0-4": {
+          "status": "missing",
+          "title": "3 个默认预设模板，logan-club 为默认形象",
+          "level": "P0"
+        },
+        "P0-5": {
+          "status": "missing",
+          "title": "AvatarStore：CRUD + 默认形象保护 + JSON 导入导出（非法条目跳过并计数）",
+          "level": "P0"
+        },
+        "P0-6": {
+          "status": "missing",
+          "title": "HUD 视角静态骑行姿态呈现，形象可切换",
+          "level": "P0"
+        },
+        "P0-7": {
+          "status": "missing",
+          "title": "jersey 与 PaintConfig 单向联动（usePaintLink 默认 true）",
+          "level": "P0"
+        },
+        "P0-8": {
+          "status": "partial",
+          "title": "分享链接 #b=…&a=… 双段编码 + 旧链接兼容（无 a 段可加载）",
+          "level": "P0"
+        },
+        "P0-9": {
+          "status": "present",
+          "title": "照片上传入口暂不开放（P1），不出现死入口",
+          "level": "P0"
+        }
+      }
+    }
+  }
+}
