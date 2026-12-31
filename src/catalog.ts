@@ -1,0 +1,447 @@
+import type {
+  AttributeKey,
+  Attributes,
+  Axle,
+  BuildState,
+  FocusPart,
+  FrameModel,
+  GroupSet,
+  PaintConfig,
+  PaintFinish,
+  PaintMaterial,
+  PaintZone,
+  SplitMode,
+  ViewMode,
+  WheelSet
+} from './types';
+
+export const FRAMES: FrameModel[] = [
+  {
+    id: 'logan-tarmac-sl8',
+    brand: 'LOGAN',
+    name: 'TARMAC SL8',
+    position: '全能竞赛',
+    weight: 0.685,
+    price: 36990,
+    attributes: { aero: 86, lightweight: 88, stiffness: 90, handling: 90, comfort: 84 }
+  },
+  {
+    id: 'logan-aethos',
+    brand: 'LOGAN',
+    name: 'AETHOS',
+    position: '轻量爬坡',
+    weight: 0.585,
+    price: 35990,
+    attributes: { aero: 74, lightweight: 96, stiffness: 82, handling: 90, comfort: 90 }
+  },
+  {
+    id: 'logan-venge',
+    brand: 'LOGAN',
+    name: 'VENGE',
+    position: '气动竞速',
+    weight: 0.89,
+    price: 32990,
+    attributes: { aero: 96, lightweight: 74, stiffness: 92, handling: 80, comfort: 56 }
+  },
+  {
+    id: 'logan-roubaix',
+    brand: 'LOGAN',
+    name: 'ROUBAIX',
+    position: '长途耐力',
+    weight: 0.92,
+    price: 28990,
+    attributes: { aero: 72, lightweight: 78, stiffness: 78, handling: 86, comfort: 98 }
+  },
+  {
+    id: 'logan-allez-sprint',
+    brand: 'LOGAN',
+    name: 'ALLEZ SPRINT',
+    position: '铝合金绕圈赛',
+    weight: 1.18,
+    price: 12990,
+    attributes: { aero: 76, lightweight: 66, stiffness: 86, handling: 90, comfort: 76 }
+  },
+  {
+    id: 'logan-tarmac-sl7',
+    brand: 'LOGAN',
+    name: 'TARMAC SL7',
+    position: '经典全能',
+    weight: 0.79,
+    price: 24990,
+    attributes: { aero: 82, lightweight: 82, stiffness: 86, handling: 88, comfort: 82 }
+  }
+];
+
+// 前后轮可独立选择，轮组重量与价格均按单轮计。
+export const WHEELSETS: WheelSet[] = [
+  {
+    id: 'roval-rapide-clx-ii',
+    brand: 'ROVAL',
+    model: 'RAPIDE CLX II',
+    depth: 51,
+    feature: '前 51 / 后 60 mm · 有钩真空',
+    crosswind: '中',
+    weight: 0.76,
+    price: 9495,
+    attributes: { aero: 88, lightweight: 82, stiffness: 86, handling: 84, comfort: 82 }
+  },
+  {
+    id: 'roval-alpinist-clx-ii',
+    brand: 'ROVAL',
+    model: 'ALPINIST CLX II',
+    depth: 33,
+    feature: '轻量爬坡 · 有钩真空',
+    crosswind: '低',
+    weight: 0.633,
+    price: 9495,
+    attributes: { aero: 74, lightweight: 95, stiffness: 82, handling: 90, comfort: 88 }
+  },
+  {
+    id: 'roval-rapide-c38',
+    brand: 'ROVAL',
+    model: 'RAPIDE C38',
+    depth: 38,
+    feature: '综合训练 · 准真空碳圈',
+    crosswind: '低',
+    weight: 0.795,
+    price: 4495,
+    attributes: { aero: 82, lightweight: 78, stiffness: 82, handling: 84, comfort: 86 }
+  },
+  {
+    id: 'zipp-454-nsw',
+    brand: 'ZIPP',
+    model: '454 NSW',
+    depth: 53,
+    feature: '53 / 58 mm Sawtooth 波浪圈 · 无钩真空',
+    crosswind: '中',
+    weight: 0.679,
+    price: 16495,
+    attributes: { aero: 96, lightweight: 88, stiffness: 91, handling: 82, comfort: 76 }
+  },
+  {
+    id: 'zipp-404-firecrest',
+    brand: 'ZIPP',
+    model: '404 FIRECREST',
+    depth: 58,
+    feature: '综合气动 · 无钩真空',
+    crosswind: '高',
+    weight: 0.735,
+    price: 7995,
+    attributes: { aero: 91, lightweight: 82, stiffness: 87, handling: 82, comfort: 80 }
+  },
+  {
+    id: 'zipp-303-firecrest',
+    brand: 'ZIPP',
+    model: '303 FIRECREST',
+    depth: 40,
+    feature: '起伏路况 · 宽圈低压真空',
+    crosswind: '中',
+    weight: 0.676,
+    price: 6995,
+    attributes: { aero: 80, lightweight: 86, stiffness: 82, handling: 90, comfort: 90 }
+  },
+  {
+    id: 'zipp-353-nsw',
+    brand: 'ZIPP',
+    model: '353 NSW',
+    depth: 45,
+    feature: '波浪圈轻量版 · 无钩真空',
+    crosswind: '中',
+    weight: 0.628,
+    price: 14995,
+    attributes: { aero: 84, lightweight: 94, stiffness: 87, handling: 91, comfort: 89 }
+  },
+  {
+    id: 'zipp-303-s',
+    brand: 'ZIPP',
+    model: '303 S',
+    depth: 40,
+    feature: '耐力综合 · 宽圈内胎兼容',
+    crosswind: '中',
+    weight: 0.765,
+    price: 4495,
+    attributes: { aero: 78, lightweight: 76, stiffness: 78, handling: 87, comfort: 91 }
+  },
+  {
+    id: 'bora-ultra-wto-45',
+    brand: 'CAMPAGNOLO',
+    model: 'BORA ULTRA WTO 45',
+    depth: 45,
+    feature: '全能竞赛 · CULT 陶瓷轴承',
+    crosswind: '中',
+    weight: 0.663,
+    price: 13495,
+    attributes: { aero: 86, lightweight: 89, stiffness: 94, handling: 89, comfort: 84 }
+  },
+  {
+    id: 'bora-ultra-wto-60',
+    brand: 'CAMPAGNOLO',
+    model: 'BORA ULTRA WTO 60',
+    depth: 60,
+    feature: '高速气动 · CULT 陶瓷轴承',
+    crosswind: '高',
+    weight: 0.698,
+    price: 13995,
+    attributes: { aero: 94, lightweight: 84, stiffness: 95, handling: 82, comfort: 78 }
+  },
+  {
+    id: 'bora-wto-45',
+    brand: 'CAMPAGNOLO',
+    model: 'BORA WTO 45',
+    depth: 45,
+    feature: '综合竞技 · USB 陶瓷轴承',
+    crosswind: '中',
+    weight: 0.698,
+    price: 8995,
+    attributes: { aero: 84, lightweight: 82, stiffness: 90, handling: 87, comfort: 85 }
+  },
+  {
+    id: 'enve-ses-4-7',
+    brand: 'ENVE',
+    model: 'SES 4.7',
+    depth: 49,
+    feature: '前 49 / 后 56 mm · SES 宽圈',
+    crosswind: '中',
+    weight: 0.72,
+    price: 13495,
+    attributes: { aero: 94, lightweight: 85, stiffness: 92, handling: 85, comfort: 81 }
+  },
+  {
+    id: 'enve-ses-3-4',
+    brand: 'ENVE',
+    model: 'SES 3.4',
+    depth: 38,
+    feature: '前 38 / 后 42 mm · 爬坡综合',
+    crosswind: '低',
+    weight: 0.675,
+    price: 12495,
+    attributes: { aero: 80, lightweight: 89, stiffness: 86, handling: 92, comfort: 90 }
+  },
+  {
+    id: 'enve-ses-6-7',
+    brand: 'ENVE',
+    model: 'SES 6.7',
+    depth: 60,
+    feature: '前 60 / 后 67 mm · 平路高速',
+    crosswind: '高',
+    weight: 0.775,
+    price: 13995,
+    attributes: { aero: 97, lightweight: 78, stiffness: 94, handling: 78, comfort: 52 }
+  },
+  {
+    id: 'cadex-50-ultra',
+    brand: 'CADEX',
+    model: '50 ULTRA',
+    depth: 50,
+    feature: '综合气动 · 碳辐条',
+    crosswind: '中',
+    weight: 0.675,
+    price: 8995,
+    attributes: { aero: 90, lightweight: 87, stiffness: 93, handling: 86, comfort: 82 }
+  },
+  {
+    id: 'cadex-65',
+    brand: 'CADEX',
+    model: '65',
+    depth: 65,
+    feature: '平路冲刺 · 高刚性碳辐条',
+    crosswind: '高',
+    weight: 0.751,
+    price: 9495,
+    attributes: { aero: 95, lightweight: 80, stiffness: 94, handling: 80, comfort: 76 }
+  },
+  {
+    id: 'dt-swiss-arc-1100-50',
+    brand: 'DT SWISS',
+    model: 'ARC 1100 DICUT 50',
+    depth: 50,
+    feature: '空气动力综合 · 180 花鼓',
+    crosswind: '中',
+    weight: 0.736,
+    price: 10495,
+    attributes: { aero: 89, lightweight: 83, stiffness: 89, handling: 87, comfort: 85 }
+  },
+  {
+    id: 'dt-swiss-erc-1100-35',
+    brand: 'DT SWISS',
+    model: 'ERC 1100 DICUT 35',
+    depth: 35,
+    feature: '长途耐力 · 宽圈舒适调校',
+    crosswind: '低',
+    weight: 0.695,
+    price: 9995,
+    attributes: { aero: 76, lightweight: 86, stiffness: 82, handling: 92, comfort: 94 }
+  },
+  {
+    id: 'fulcrum-speed-40-db',
+    brand: 'FULCRUM',
+    model: 'SPEED 40 DB',
+    depth: 40,
+    feature: '爬坡冲刺兼顾 · USB 陶瓷轴承',
+    crosswind: '中',
+    weight: 0.71,
+    price: 8495,
+    attributes: { aero: 82, lightweight: 84, stiffness: 90, handling: 89, comfort: 88 }
+  }
+];
+
+export const GROUPSETS: GroupSet[] = [
+  {
+    id: '105-di2',
+    name: '105 Di2',
+    crank: '50/34T',
+    cassette: '11-34T',
+    style: '均衡实用',
+    detail: 'Shimano R7150 · 2×12 速电子变速 · 油压碟刹',
+    weight: 2.992,
+    price: 10800,
+    attributes: { aero: 72, lightweight: 76, stiffness: 84, handling: 84, comfort: 72 }
+  },
+  {
+    id: 'ultegra-di2',
+    name: 'ULTEGRA Di2',
+    crank: '52/36T',
+    cassette: '11-30T',
+    style: '进阶竞赛',
+    detail: 'Shimano R8150 · 2×12 速电子变速 · 油压碟刹',
+    weight: 2.716,
+    price: 17800,
+    attributes: { aero: 78, lightweight: 84, stiffness: 89, handling: 89, comfort: 80 }
+  },
+  {
+    id: 'dura-ace-di2',
+    name: 'DURA-ACE Di2',
+    crank: '54/40T',
+    cassette: '11-34T',
+    style: '旗舰竞赛',
+    detail: 'Shimano R9250 · 2×12 速电子变速 · 油压碟刹',
+    weight: 2.438,
+    price: 27800,
+    attributes: { aero: 84, lightweight: 90, stiffness: 92, handling: 90, comfort: 86 }
+  },
+  {
+    id: 'sram-red-axs',
+    name: 'SRAM RED AXS',
+    crank: '48/35T',
+    cassette: '10-36T',
+    style: '无线旗舰',
+    detail: '2×12 速无线电子变速 · 功率计 · 油压碟刹',
+    weight: 2.496,
+    price: 29800,
+    attributes: { aero: 89, lightweight: 92, stiffness: 96, handling: 95, comfort: 82 }
+  }
+];
+
+export interface PaintColor {
+  id: string;
+  name: string;
+  hex: string;
+}
+
+export const PAINT_COLORS: PaintColor[] = [
+  { id: 'obsidian', name: '曜石黑', hex: '#111317' },
+  { id: 'chalk', name: '粉笔白', hex: '#F2F0E9' },
+  { id: 'logan-red', name: 'LOGAN 红', hex: '#C8102E' },
+  { id: 'racing-red', name: '竞速红', hex: '#E32636' },
+  { id: 'burnt-orange', name: '赭石橙', hex: '#C85A32' },
+  { id: 'sunset-orange', name: '落日橙', hex: '#F47C48' },
+  { id: 'champagne-gold', name: '香槟金', hex: '#C8A96A' },
+  { id: 'sand', name: '沙丘米', hex: '#B8A58A' },
+  { id: 'sulfur-yellow', name: '硫磺黄', hex: '#E6C229' },
+  { id: 'forest', name: '深林绿', hex: '#1F4A3D' },
+  { id: 'british-green', name: '英伦绿', hex: '#0D5C4D' },
+  { id: 'sage', name: '鼠尾草绿', hex: '#8A9B84' },
+  { id: 'teal', name: '深青蓝', hex: '#147D84' },
+  { id: 'navy', name: '海军蓝', hex: '#142C4C' },
+  { id: 'cobalt', name: '钴蓝', hex: '#2457C5' },
+  { id: 'sky', name: '天际蓝', hex: '#76A9D6' },
+  { id: 'ice', name: '冰川蓝', hex: '#B9DCE5' },
+  { id: 'purple', name: '暮光紫', hex: '#654A7A' },
+  { id: 'lavender', name: '薰衣草紫', hex: '#A99BBE' },
+  { id: 'magenta', name: '品红', hex: '#A43C70' },
+  { id: 'rose', name: '玫瑰粉', hex: '#D78C9E' },
+  { id: 'bronze', name: '古铜', hex: '#8A6248' },
+  { id: 'silver', name: '液态银', hex: '#B7BCC2' },
+  { id: 'gunmetal', name: '枪灰', hex: '#515760' }
+];
+
+export const DEFAULT_PAINT: PaintConfig = {
+  primary: '#E9E7E2',
+  secondary: '#C8A96A',
+  accent: '#C8102E',
+  logo: '#141414',
+  activeZone: 'primary',
+  material: 'solid',
+  finish: 'gloss',
+  splitMode: 'dual',
+  gradient: 50,
+  split1: 33,
+  split2: 66,
+  angle1: 0,
+  angle2: 180
+};
+
+export const DEFAULT_BUILD: BuildState = {
+  frameId: 'logan-tarmac-sl8',
+  frontWheelId: 'roval-rapide-clx-ii',
+  rearWheelId: 'roval-rapide-clx-ii',
+  groupsetId: 'dura-ace-di2',
+  paint: { ...DEFAULT_PAINT }
+};
+
+export const ATTRIBUTE_LABELS: Record<AttributeKey, string> = {
+  aero: '空气动力',
+  lightweight: '轻量化',
+  stiffness: '刚性',
+  handling: '操控',
+  comfort: '舒适性'
+};
+
+export const AXLE_LABELS: Record<Axle, string> = {
+  front: '前轮',
+  rear: '后轮'
+};
+
+export const PAINT_ZONE_LABELS: Record<PaintZone, string> = {
+  primary: '主色',
+  secondary: '副色',
+  accent: '点缀色',
+  logo: 'LOGO 色'
+};
+
+export const PAINT_MATERIAL_LABELS: Record<PaintMaterial, string> = {
+  solid: '纯色',
+  crackle: '冰裂纹',
+  chameleon: '变色龙'
+};
+
+export const PAINT_FINISH_LABELS: Record<PaintFinish, string> = {
+  gloss: '亮光',
+  pearl: '珠光',
+  metallic: '金属',
+  matte: '哑光'
+};
+
+export const SPLIT_MODE_LABELS: Record<SplitMode, string> = {
+  single: '单色',
+  dual: '双色',
+  triple: '三色'
+};
+
+export const VIEW_MODE_LABELS: Record<ViewMode, string> = {
+  full: '整车',
+  detail: '细节',
+  exploded: '爆炸图'
+};
+
+export const FOCUS_PART_LABELS: Record<FocusPart, string> = {
+  frame: '车架',
+  frontWheel: '前轮',
+  rearWheel: '后轮',
+  drivetrain: '传动套件',
+  cockpit: '座舱'
+};
+
+export const ATTRIBUTE_KEYS: AttributeKey[] = ['aero', 'lightweight', 'stiffness', 'handling', 'comfort'];
+
+export type { Attributes };

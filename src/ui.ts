@@ -1,0 +1,1048 @@
+import { FRAMES as frames, GROUPSETS as groupsets, PAINT_COLORS, WHEELSETS as wheels } from './catalog';
+import type {
+  AppView,
+  AttributeKey,
+  Attributes,
+  Axle,
+  BikeController,
+  BikeStore,
+  BuildState,
+  FocusPart,
+  PaintConfig,
+  PaintFinish,
+  PaintMaterial,
+  PaintZone,
+  SplitMode,
+  WheelSet
+} from './types';
+import './styles.css';
+
+const ATTRIBUTE_LABELS: Record<AttributeKey, string> = {
+  aero: '气动',
+  lightweight: '轻量',
+  stiffness: '刚性',
+  handling: '操控',
+  comfort: '舒适'
+};
+
+const ZONE_LABELS: Record<PaintZone, string> = {
+  primary: '主色',
+  secondary: '中段',
+  accent: '副色',
+  logo: 'LOGO'
+};
+
+const COLORS = PAINT_COLORS;
+
+const FOCUS_BUTTONS: Array<{ label: string; part: FocusPart; key: string }> = [
+  { label: '牙盘', part: 'drivetrain', key: 'crank' },
+  { label: '前拨', part: 'drivetrain', key: 'frontDerailleur' },
+  { label: '飞轮', part: 'drivetrain', key: 'cassette' },
+  { label: '后拨', part: 'drivetrain', key: 'rearDerailleur' },
+  { label: '手变', part: 'cockpit', key: 'shifter' },
+  { label: '拨片', part: 'cockpit', key: 'paddle' },
+  { label: '前夹器', part: 'frontWheel', key: 'frontBrake' },
+  { label: '后夹器', part: 'rearWheel', key: 'rearBrake' }
+];
+
+type PaintTab = 'design' | 'color' | 'logo';
+type FitMode = 'all' | Axle;
+type FitCategory = 'complete' | 'wheels' | 'groupset';
+type Weather = 'sunny' | 'dusk' | 'rain';
+
+const money = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
+const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit'
+});
+
+function escapeHtml(value: string | number): string {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character] ?? character);
+}
+
+function cloneState(state: BuildState): BuildState {
+  return { ...state, paint: { ...state.paint } };
+}
+
+function cloneAttributes(attributes: Attributes): Attributes {
+  return { ...attributes };
+}
+
+function normalizeHex(value: string): string | null {
+  const trimmed = value.trim();
+  const withHash = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+  return /^#[0-9a-fA-F]{6}$/.test(withHash) ? withHash.toUpperCase() : null;
+}
+
+function formatDelta(value: number): string {
+  const rounded = Math.round(value);
+  return rounded > 0 ? `+${rounded}` : String(rounded);
+}
+
+function parseTeeth(spec: string): number[] {
+  const matches = spec.match(/\d+/g);
+  return matches ? matches.map(Number).filter((n) => n > 0) : [];
+}
+
+export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeController): void {
+  let currentView: AppView = 'workshop';
+  let currentState = cloneState(store.getState());
+  let summary = store.getSummary();
+  let paintTab: PaintTab = 'color';
+  let fitMode: FitMode = 'front';
+  let fitCategory: FitCategory = 'wheels';
+  let weather: Weather = 'sunny';
+  let autoRotate = false;
+  let viewMode: 'full' | 'exploded' = 'full';
+  let activeFocus = '';
+  let gear = 1;
+  let gearOpen = false;
+  let toastTimer = 0;
+  let fittingSnapshot: BuildState | null = null;
+  let fittingAttributes: Attributes = cloneAttributes(summary.attributes);
+  let fittingWeight = summary.weight;
+  let fittingPrice = summary.price;
+
+  const frameButtons = frames.map((frame) => `
+    <button type="button" class="frame-option" data-frame-id="${escapeHtml(frame.id)}" aria-pressed="false">
+      <span class="option-brand">${escapeHtml(frame.brand)}</span>
+      <strong>${escapeHtml(frame.name)}</strong>
+      <span>${escapeHtml(frame.position)}</span>
+    </button>`).join('');
+
+  const groupsetButtons = groupsets.map((groupset) => `
+    <button type="button" class="groupset-option" data-groupset-id="${escapeHtml(groupset.id)}" aria-pressed="false">
+      <strong>${escapeHtml(groupset.name)}</strong>
+      <span>${escapeHtml(groupset.crank)} · ${escapeHtml(groupset.cassette)}</span>
+      <small>${escapeHtml(groupset.style)}</small>
+    </button>`).join('');
+
+  const wheelPicker = (axle: Axle) => `
+    <div class="wheel-picker-wrap is-open" data-wheel-picker-wrap="${axle}">
+      <button type="button" class="wheel-trigger" data-action="open-wheels" data-axle="${axle}" aria-expanded="true">
+        <span>${axle === 'front' ? '前轮' : '后轮'}</span>
+        <strong data-current-wheel="${axle}">选择轮组</strong>
+        <span class="css-chevron" aria-hidden="true"></span>
+      </button>
+      <div class="wheel-popover" data-wheel-popover="${axle}" role="group" aria-label="选择${axle === 'front' ? '前' : '后'}轮">
+        <div class="popover-head">
+          <strong>${axle === 'front' ? '前轮库' : '后轮库'}</strong>
+          <button type="button" class="text-button" data-action="close-wheels" data-axle="${axle}">关闭</button>
+        </div>
+        <div class="wheel-options">
+          ${wheels.map((wheel) => `
+            <button type="button" class="wheel-option" data-wheel-id="${escapeHtml(wheel.id)}" data-axle="${axle}" aria-pressed="false">
+              <span class="wheel-mini" aria-hidden="true"></span>
+              <span><strong>${escapeHtml(wheel.brand)} ${escapeHtml(wheel.model)}</strong>
+              <small>${escapeHtml(wheel.depth)} mm · ${escapeHtml(wheel.feature)}</small></span>
+            </button>`).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  const attributesMarkup = (context: string) => (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).map((key) => `
+    <div class="attribute-row" data-attribute-row="${key}">
+      <span>${ATTRIBUTE_LABELS[key]}</span>
+      <span class="attribute-track" aria-hidden="true"><i data-${context}-bar="${key}"></i></span>
+      <strong data-${context}-attribute="${key}">0</strong>
+      ${context === 'fit' ? `<small data-fit-delta="${key}">0</small>` : ''}
+    </div>`).join('');
+
+  root.classList.add('logan-app');
+  root.innerHTML = `
+    <header class="app-header">
+      <div class="app-brand" aria-label="LOGAN CYCLING CLUB">
+        <span class="brand-slashes" aria-hidden="true"><i></i><i></i></span>
+        <div><h1>LOGAN <span>CYCLING CLUB</span></h1><p>PRECISION ASSEMBLY SYSTEM / 01</p></div>
+      </div>
+      <nav class="view-nav" aria-label="工坊页面" role="tablist">
+        <button type="button" role="tab" data-view="workshop" aria-selected="true"><span>01</span>装车工坊</button>
+        <button type="button" role="tab" data-view="paint" aria-selected="false"><span>02</span>涂装工坊</button>
+        <button type="button" role="tab" data-view="fitting" aria-selected="false"><span>03</span>赛道内改装</button>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <section class="app-page workshop-page" data-page="workshop" aria-label="装车工坊">
+        <div class="workshop-layout instrument-frame">
+          <div class="studio-stage workshop-stage">
+            <div class="stage-heading">
+              <span class="eyebrow">LOGAN / WORKSHOP</span>
+              <h2 data-stage-frame-name>—</h2>
+              <p><span data-stage-frame-brand>—</span><i></i><span data-stage-frame-position>—</span></p>
+            </div>
+            <div class="stage-index" aria-hidden="true">ASSEMBLY<br><strong>01</strong></div>
+            <div class="bike-stage" data-bike-stage="workshop" aria-label="可交互三维整车预览"></div>
+            <div class="stage-metrics">
+              <div data-workshop-summary-slot>
+                <div class="metric-pair" data-shared-summary>
+                  <div data-metric-cell="weight"><span>整车重量</span><strong data-testid="weight">—</strong></div>
+                  <div data-metric-cell="price"><span>参考售价</span><strong data-testid="price">—</strong></div>
+                </div>
+              </div>
+              <div class="attribute-list workshop-attributes">${attributesMarkup('workshop')}</div>
+            </div>
+            <div class="stage-toolbar">
+              <div class="current-part"><span data-current-part>${escapeHtml(summary.groupset.name)}</span><small>点击部件聚焦 · 拖动旋转</small></div>
+              <div class="toolbar-buttons">
+                <div class="segmented" aria-label="查看模式">
+                  <button type="button" data-action="view-mode" data-mode="full" aria-pressed="true">整车</button>
+                  <button type="button" data-action="view-mode" data-mode="exploded" aria-pressed="false">分解</button>
+                </div>
+                <button type="button" data-action="auto-rotate" aria-pressed="false">自动旋转</button>
+                <button type="button" data-action="snapshot">摄影 PNG</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="config-panel" aria-label="整车配置">
+            <div class="config-scroll">
+              <div class="panel-title"><div><span class="eyebrow">BUILD SHEET</span><h2>配置单</h2></div><span class="live-indicator">实时联动</span></div>
+              <section class="control-section">
+                <div class="section-heading"><h3>车架</h3><span>${frames.length} 款</span></div>
+                <div class="frame-grid">${frameButtons}</div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>电子套件</h3><span>${groupsets.length} 款</span></div>
+                <div class="groupset-list">${groupsetButtons}</div>
+              </section>
+              <div class="gear-strip" id="gear-strip" data-gear-strip hidden>
+                <div class="gear-strip-top">
+                  <span class="eyebrow">GEAR LAB</span>
+                  <div class="gear-shift">
+                    <button type="button" class="gear-shift-btn" data-action="gear-prev" aria-label="降一档">降档</button>
+                    <span class="gear-step" data-gear-step>01 / 12</span>
+                    <button type="button" class="gear-shift-btn" data-action="gear-next" aria-label="升一档">升档</button>
+                  </div>
+                </div>
+                <dl class="gear-strip-stats">
+                  <div><dt>牙盘</dt><dd data-gear-ring>—</dd></div>
+                  <div><dt>飞轮</dt><dd data-gear-cog>—</dd></div>
+                  <div><dt>当前齿比</dt><dd data-gear-ratio>—</dd></div>
+                </dl>
+                <div class="gear-strip-bar" aria-hidden="true"><i data-gear-bar></i></div>
+                <div class="gear-strip-range">
+                  <span>最小传动比 <strong data-gear-min>—</strong></span>
+                  <span>最大传动比 <strong data-gear-max>—</strong></span>
+                </div>
+              </div>
+              <section class="control-section">
+                <div class="section-heading"><h3>前后轮独立配置</h3><span>混搭</span></div>
+                <div class="wheel-picker-grid">${wheelPicker('front')}${wheelPicker('rear')}</div>
+              </section>
+              <section class="control-section">
+                <div class="section-heading"><h3>部件聚焦</h3><span>8 个视角</span></div>
+                <div class="focus-grid">
+                  ${FOCUS_BUTTONS.map((item) => `<button type="button" data-action="focus" data-focus-key="${item.key}" data-focus-part="${item.part}" aria-pressed="false">${item.label}</button>`).join('')}
+                </div>
+              </section>
+              <button type="button" class="gear-demo" data-action="gear-demo" aria-expanded="false" aria-controls="gear-strip">
+                <span>试转档位</span><strong data-gear-indicator>01 / 12</strong>
+              </button>
+            </div>
+            <div class="config-footer">
+              <label class="build-name-label"><span>方案名称</span><input type="text" data-build-name maxlength="40" placeholder="为这台整车命名" autocomplete="off"></label>
+              <button type="button" class="primary-action" data-save-button data-action="save-build">确认装车 · 保存方案</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="app-page paint-page" data-page="paint" aria-label="涂装工坊" data-active-paint-tab="color" hidden>
+        <div class="paint-layout instrument-frame">
+          <aside class="paint-panel">
+            <div class="paint-scroll">
+              <div class="panel-title"><div><span class="eyebrow">LOGAN / PAINT LAB</span><h2>涂装工坊</h2></div><span class="step-number">02</span></div>
+              <div class="paint-tabs" role="tablist" aria-label="涂装工具">
+                <button type="button" role="tab" data-paint-tab="design" aria-selected="false">分色设计</button>
+                <button type="button" role="tab" data-paint-tab="color" aria-selected="true">颜色与漆面</button>
+                <button type="button" role="tab" data-paint-tab="logo" aria-selected="false">车标 LOGO</button>
+              </div>
+
+              <section class="control-section paint-zone-section">
+                <div class="section-heading"><h3>配色区域</h3><button type="button" class="text-button" data-action="swap-colors">交换主副色</button></div>
+                <div class="zone-grid">
+                  ${(Object.keys(ZONE_LABELS) as PaintZone[]).map((zone) => `<button type="button" data-paint-zone="${zone}" aria-pressed="false"><i data-zone-swatch="${zone}"></i>${ZONE_LABELS[zone]}</button>`).join('')}
+                </div>
+              </section>
+
+              <section class="control-section color-editor-section">
+                <div class="section-heading"><h3><span data-active-zone-label>主色</span>色值</h3><span>即时预览</span></div>
+                <div class="color-input-row">
+                  <input type="text" class="hex-input" data-paint-hex maxlength="7" value="#000000" aria-label="当前分区 HEX 色值" spellcheck="false">
+                  <label class="native-color-label"><span>取色</span><input type="color" data-paint-color-input value="#000000" aria-label="打开当前分区取色器"></label>
+                </div>
+                <div class="swatch-grid" aria-label="24 色预设">
+                  ${COLORS.map((color) => `<button type="button" class="color-swatch" data-color="${color.hex}" style="--swatch:${color.hex}" aria-label="${escapeHtml(color.name)} ${color.hex}" aria-pressed="false"></button>`).join('')}
+                </div>
+              </section>
+
+              <div data-paint-panel="design" class="paint-tool-panel" hidden>
+                <section class="control-section">
+                  <div class="section-heading"><h3>分拼方式</h3><span>渐变与硬边</span></div>
+                  <div class="option-grid three-columns">
+                    <button type="button" data-split="single" aria-pressed="false">单拼</button>
+                    <button type="button" data-split="dual" aria-pressed="false">双拼</button>
+                    <button type="button" data-split="triple" aria-pressed="false">三拼</button>
+                  </div>
+                </section>
+                <section class="control-section range-section">
+                  ${([
+                    ['gradient', '渐变范围', '0', '100'],
+                    ['split1', '分色位置 1', '5', '95'],
+                    ['split2', '分色位置 2', '5', '95'],
+                    ['angle1', '分界线角度 1', '0', '180'],
+                    ['angle2', '分界线角度 2', '0', '180']
+                  ] as const).map(([key, label, min, max]) => `
+                    <label class="range-control" data-range-control="${key}">
+                      <span>${label}<output data-range-output="${key}">0</output></span>
+                      <input type="range" data-paint-range="${key}" min="${min}" max="${max}" step="1">
+                    </label>`).join('')}
+                </section>
+              </div>
+
+              <div data-paint-panel="color" class="paint-tool-panel">
+                <section class="control-section">
+                  <div class="section-heading"><h3>漆料</h3><span>表面工艺</span></div>
+                  <div class="option-grid three-columns">
+                    <button type="button" data-material="solid" aria-pressed="false">纯色漆</button>
+                    <button type="button" data-material="crackle" aria-pressed="false">冰裂</button>
+                    <button type="button" data-material="chameleon" aria-pressed="false">变色龙</button>
+                  </div>
+                </section>
+                <section class="control-section">
+                  <div class="section-heading"><h3>漆面质感</h3><span>四区同步</span></div>
+                  <div class="option-grid four-columns">
+                    <button type="button" data-finish="gloss" aria-pressed="false">亮光</button>
+                    <button type="button" data-finish="pearl" aria-pressed="false">珠光</button>
+                    <button type="button" data-finish="metallic" aria-pressed="false">金属</button>
+                    <button type="button" data-finish="matte" aria-pressed="false">哑光</button>
+                  </div>
+                </section>
+              </div>
+
+              <div data-paint-panel="logo" class="paint-tool-panel logo-tool-panel" hidden>
+                <section class="control-section">
+                  <div class="section-heading"><h3>LOGO 独立着色</h3><span data-logo-color-chip></span></div>
+                  <p>当前编辑车标分区。上方色卡、HEX 与取色器仅更新 LOGO，车架其他分区保持不变。</p>
+                  <button type="button" class="secondary-action" data-action="edit-logo">返回漆面设置</button>
+                </section>
+              </div>
+            </div>
+            <div class="paint-actions">
+              <button type="button" class="secondary-action" data-action="reset-paint">重置涂装</button>
+              <label class="build-name-label compact"><span>方案名称</span><input type="text" data-build-name maxlength="40" placeholder="涂装方案名称" autocomplete="off"></label>
+              <button type="button" class="primary-action" data-save-button>保存方案</button>
+            </div>
+          </aside>
+          <div class="studio-stage paint-stage">
+            <div class="stage-heading"><span class="eyebrow">CUSTOM SURFACE / LIVE</span><h2 data-paint-frame-name>—</h2><p>分区选色 · 定制漆面</p></div>
+            <div class="stage-index" aria-hidden="true">PAINT<br><strong>02</strong></div>
+            <div class="bike-stage" data-bike-stage="paint" aria-label="即时三维涂装预览"></div>
+            <div class="paint-spec-card">
+              <span>当前工艺</span><strong data-paint-spec>—</strong><small data-paint-colors>—</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="app-page fitting-page" data-page="fitting" aria-label="赛道内改装" hidden>
+        <div class="fitting-shell instrument-frame">
+          <div class="fitting-topbar">
+            <div class="fit-brand"><span class="fit-monogram">L</span><div><strong>LOGAN</strong><span>CYCLING CLUB / PIT</span></div></div>
+            <div class="fit-weather" aria-label="赛道天气">
+              <span>场景</span>
+              <button type="button" data-weather="sunny" aria-pressed="true">晴日</button>
+              <button type="button" data-weather="dusk" aria-pressed="false">黄昏</button>
+              <button type="button" data-weather="rain" aria-pressed="false">雨夜</button>
+            </div>
+            <div class="fit-modes segmented" aria-label="轮组安装方式">
+              <button type="button" data-fit-mode="all" aria-pressed="false">整套</button>
+              <button type="button" data-fit-mode="front" aria-pressed="true">换前轮</button>
+              <button type="button" data-fit-mode="rear" aria-pressed="false">换后轮</button>
+            </div>
+          </div>
+          <div class="fitting-main">
+            <aside class="fit-compare">
+              <span class="eyebrow">LIVE COMPARISON</span><h2>试装对比</h2>
+              <div data-fitting-summary-slot></div>
+              <div class="attribute-list fit-attributes">${attributesMarkup('fit')}</div>
+              <div class="fit-delta-summary"><span>重量差值 <small data-fit-weight-delta>0</small></span><span>价格差值 <small data-fit-price-delta>0</small></span></div>
+              <p>差值基于进入赛道改装时的整车快照。</p>
+            </aside>
+            <div class="studio-stage fitting-stage" data-weather-scene="sunny">
+              <div class="bike-stage" data-bike-stage="fitting" aria-label="赛道试装三维预览"></div>
+              <div class="scene-label"><span data-scene-label>晴日</span><small>CSS SCENE FILTER</small></div>
+              <div class="fit-stage-caption"><span data-fit-selection-label>前轮试装</span><strong data-fit-selection-name>—</strong></div>
+            </div>
+            <aside class="fit-details">
+              <span class="eyebrow">INSTALLED SPEC</span><h2>当前配置</h2>
+              <dl>
+                <div><dt>车架</dt><dd data-fit-frame>—</dd></div>
+                <div><dt>套件</dt><dd data-fit-groupset>—</dd></div>
+                <div><dt>前轮</dt><dd data-fit-front>—</dd></div>
+                <div><dt>后轮</dt><dd data-fit-rear>—</dd></div>
+                <div><dt>侧风稳定性</dt><dd data-fit-crosswind>—</dd></div>
+              </dl>
+              <p>所有配件仅在本地试装，不会发送任何数据。</p>
+            </aside>
+          </div>
+          <div class="fitting-deck">
+            <div class="fit-categories" aria-label="改装分类">
+              <button type="button" data-fit-category="complete" aria-pressed="false">整车</button>
+              <button type="button" data-fit-category="wheels" aria-pressed="true">轮组</button>
+              <button type="button" data-fit-category="groupset" aria-pressed="false">套件</button>
+              <button type="button" disabled title="后续开放">车把 <small>后续开放</small></button>
+              <button type="button" disabled title="后续开放">码表 <small>后续开放</small></button>
+              <button type="button" disabled title="后续开放">码表架 <small>后续开放</small></button>
+            </div>
+            <div class="fit-strip-row">
+              <button type="button" class="strip-scroll" data-action="fit-scroll" data-direction="previous" aria-label="向前浏览配件">上一组</button>
+              <div class="fit-strip" data-fit-strip tabindex="0" aria-label="可横向滑动的配件卡带"></div>
+              <button type="button" class="strip-scroll" data-action="fit-scroll" data-direction="next" aria-label="向后浏览配件">下一组</button>
+            </div>
+            <div class="fit-actions">
+              <span class="fit-entry-note"><kbd>Esc</kbd> 取消本次试装</span>
+              <button type="button" class="text-button fit-return" data-action="return-workshop">返回装车</button>
+              <button type="button" class="secondary-action" data-action="cancel-fit">取消试装</button>
+              <button type="button" class="primary-action" data-action="confirm-fit">确认安装</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="saved-builds instrument-frame" aria-labelledby="saved-builds-title">
+      <div class="saved-heading"><div><span class="eyebrow">LOCAL GARAGE</span><h2 id="saved-builds-title">已保存方案</h2></div><span data-saved-count>0 台整车</span></div>
+      <div class="saved-list" data-saved-list></div>
+    </section>
+    <div class="toast-region" aria-live="polite" aria-atomic="true"><div class="app-toast" role="status" data-toast></div></div>
+  `;
+
+  const sharedSummary = query('[data-shared-summary]');
+
+  function query<T extends HTMLElement = HTMLElement>(selector: string): T {
+    const element = root.querySelector<T>(selector);
+    if (!element) throw new Error(`LOGAN UI: missing element ${selector}`);
+    return element;
+  }
+
+  function setText(selector: string, value: string | number): void {
+    query(selector).textContent = String(value);
+  }
+
+  function setPressed(selector: string, isSelected: (element: HTMLElement) => boolean): void {
+    root.querySelectorAll<HTMLElement>(selector).forEach((element) => {
+      const selected = isSelected(element);
+      element.setAttribute('aria-pressed', String(selected));
+      element.classList.toggle('is-selected', selected);
+    });
+  }
+
+  function scopeOptionSelectors(view: AppView): void {
+    const attributes = [
+      ['data-frame-id', 'data-inactive-frame-id'],
+      ['data-groupset-id', 'data-inactive-groupset-id'],
+      ['data-wheel-id', 'data-inactive-wheel-id']
+    ] as const;
+    root.querySelectorAll<HTMLElement>('[data-page]').forEach((page) => {
+      const active = page.dataset.page === view;
+      page.querySelectorAll<HTMLElement>(
+        '[data-frame-id],[data-groupset-id],[data-wheel-id],[data-inactive-frame-id],[data-inactive-groupset-id],[data-inactive-wheel-id]'
+      ).forEach((element) => {
+        attributes.forEach(([live, inactive]) => {
+          if (active && element.hasAttribute(inactive)) {
+            element.setAttribute(live, element.getAttribute(inactive) ?? '');
+            element.removeAttribute(inactive);
+          } else if (!active && element.hasAttribute(live)) {
+            element.setAttribute(inactive, element.getAttribute(live) ?? '');
+            element.removeAttribute(live);
+          }
+        });
+      });
+    });
+  }
+
+  function showToast(message: string): void {
+    const toast = query('[data-toast]');
+    window.clearTimeout(toastTimer);
+    toast.textContent = message;
+    toast.classList.add('is-visible');
+    toastTimer = window.setTimeout(() => {
+      toast.classList.remove('is-visible');
+      toast.textContent = '';
+    }, 2800);
+  }
+
+  function activePaintColor(): string {
+    return currentState.paint[currentState.paint.activeZone];
+  }
+
+  function updateZoneColor(color: string): void {
+    const zone = currentState.paint.activeZone;
+    store.setPaint({ [zone]: color } as Partial<PaintConfig>);
+  }
+
+  function renderPaintTabs(): void {
+    const page = query('[data-page="paint"]');
+    page.dataset.activePaintTab = paintTab;
+    root.querySelectorAll<HTMLElement>('[data-paint-tab]').forEach((button) => {
+      const selected = button.dataset.paintTab === paintTab;
+      button.setAttribute('aria-selected', String(selected));
+      button.classList.toggle('is-selected', selected);
+    });
+    root.querySelectorAll<HTMLElement>('[data-paint-panel]').forEach((panel) => {
+      const kind = panel.dataset.paintPanel;
+      panel.hidden = paintTab === 'design' ? kind !== 'design'
+        : paintTab === 'logo' ? kind === 'design'
+        : false;
+    });
+  }
+
+  function renderGearStrip(): void {
+    const strip = query('[data-gear-strip]');
+    const trigger = query('[data-action="gear-demo"]');
+    strip.hidden = !gearOpen;
+    trigger.setAttribute('aria-expanded', String(gearOpen));
+    trigger.classList.toggle('is-open', gearOpen);
+    if (!gearOpen) return;
+
+    const groupset = summary.groupset;
+    const rings = parseTeeth(groupset.crank).sort((a, b) => b - a);
+    const cogBounds = parseTeeth(groupset.cassette);
+    const chainrings = rings.length > 0 ? rings : [50];
+    const minCog = cogBounds.length > 0 ? Math.min(...cogBounds) : 11;
+    const maxCog = cogBounds.length > 0 ? Math.max(...cogBounds) : 34;
+    const speeds = 12;
+    const cogs = Array.from({ length: speeds }, (_, i) =>
+      Math.round(minCog + ((maxCog - minCog) * i) / (speeds - 1)));
+
+    const cog = cogs[(gear - 1) % speeds];
+    const ring = chainrings[gear <= 6 ? 0 : Math.min(1, chainrings.length - 1)];
+    const ratio = ring / cog;
+    const minRatio = Math.min(...chainrings) / maxCog;
+    const maxRatio = Math.max(...chainrings) / minCog;
+
+    setText('[data-gear-ring]', `${ring}T`);
+    setText('[data-gear-cog]', `${cog}T`);
+    setText('[data-gear-ratio]', ratio.toFixed(2));
+    setText('[data-gear-min]', minRatio.toFixed(2));
+    setText('[data-gear-max]', maxRatio.toFixed(2));
+    setText('[data-gear-step]', `${String(gear).padStart(2, '0')} / ${speeds}`);
+    setText('[data-gear-indicator]', `${String(gear).padStart(2, '0')} / ${speeds}`);
+    const span = maxRatio - minRatio;
+    const pct = span > 0 ? ((ratio - minRatio) / span) * 100 : 0;
+    query<HTMLElement>('[data-gear-bar]').style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  }
+
+  function metricTitles(): { weight: string; price: string } {
+    const parts: Array<[string, { weight: number; price: number }]> = [
+      ['车架', summary.frame],
+      ['套件', summary.groupset],
+      ['前轮', summary.frontWheel],
+      ['后轮', summary.rearWheel]
+    ];
+    const weightLines = parts.map(([label, part]) => `${label} ${part.weight.toFixed(3)} kg`);
+    const priceLines = parts.map(([label, part]) => `${label} ¥ ${money.format(part.price)}`);
+    return {
+      weight: `${weightLines.join('\n')}\n合计 ${summary.weight.toFixed(3)} kg`,
+      price: `${priceLines.join('\n')}\n合计 ¥ ${money.format(summary.price)}`
+    };
+  }
+
+  function renderSavedBuilds(): void {
+    const builds = store.getSavedBuilds();
+    const list = query('[data-saved-list]');
+    list.replaceChildren();
+    setText('[data-saved-count]', `${builds.length} 台整车`);
+    if (builds.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'saved-empty';
+      empty.textContent = '尚无保存方案。完成配置后，为整车命名并保存。';
+      list.append(empty);
+      return;
+    }
+    builds.forEach((build) => {
+      const card = document.createElement('article');
+      card.className = 'saved-card';
+      const info = document.createElement('div');
+      const title = document.createElement('h3');
+      title.textContent = build.name;
+      const meta = document.createElement('p');
+      meta.textContent = `${dateFormatter.format(new Date(build.savedAt))} · ${build.state.frameId}`;
+      info.append(title, meta);
+      const actions = document.createElement('div');
+      actions.className = 'saved-card-actions';
+      const load = document.createElement('button');
+      load.type = 'button';
+      load.dataset.loadBuild = build.id;
+      load.textContent = '载入';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.dataset.deleteBuild = build.id;
+      remove.className = 'danger-text';
+      remove.textContent = '删除';
+      remove.setAttribute('aria-label', `删除方案 ${build.name}`);
+      actions.append(load, remove);
+      card.append(info, actions);
+      list.append(card);
+    });
+  }
+
+  function renderFittingStrip(): void {
+    const strip = query('[data-fit-strip]');
+    const scrollLeft = strip.scrollLeft;
+    if (fitCategory === 'complete') {
+      strip.innerHTML = frames.map((frame) => `
+        <button type="button" class="fit-card fit-frame-card" data-frame-id="${escapeHtml(frame.id)}" aria-pressed="${frame.id === currentState.frameId}">
+          <span class="fit-card-graphic frame-graphic" aria-hidden="true"></span>
+          <small>${escapeHtml(frame.brand)}</small><strong>${escapeHtml(frame.name)}</strong><span>${escapeHtml(frame.position)}</span>
+        </button>`).join('');
+    } else if (fitCategory === 'groupset') {
+      strip.innerHTML = groupsets.map((groupset) => `
+        <button type="button" class="fit-card" data-groupset-id="${escapeHtml(groupset.id)}" aria-pressed="${groupset.id === currentState.groupsetId}">
+          <span class="fit-card-graphic gear-graphic" aria-hidden="true"></span>
+          <small> electronic groupset</small><strong>${escapeHtml(groupset.name)}</strong><span>${escapeHtml(groupset.crank)} · ${escapeHtml(groupset.cassette)}</span>
+        </button>`).join('');
+    } else {
+      const axle: Axle = fitMode === 'rear' ? 'rear' : 'front';
+      strip.innerHTML = wheels.map((wheel) => `
+        <button type="button" class="fit-card wheel-fit-card" data-wheel-id="${escapeHtml(wheel.id)}" data-axle="${axle}" aria-pressed="${wheel.id === currentState[`${axle}WheelId`]}">
+          <span class="fit-card-graphic wheel-graphic" style="--rim-depth:${Math.max(3, Math.round(wheel.depth / 8))}px" aria-hidden="true"></span>
+          <small>${escapeHtml(wheel.brand)} · ${escapeHtml(wheel.depth)} MM</small><strong>${escapeHtml(wheel.model)}</strong><span>${escapeHtml(wheel.feature)}</span>
+        </button>`).join('');
+    }
+    strip.scrollLeft = scrollLeft;
+    setPressed('[data-fit-category]', (button) => button.dataset.fitCategory === fitCategory);
+    setPressed('[data-fit-mode]', (button) => button.dataset.fitMode === fitMode);
+    scopeOptionSelectors(currentView);
+  }
+
+  function selectedFittingWheel(): WheelSet {
+    const axle: Axle = fitMode === 'rear' ? 'rear' : 'front';
+    return axle === 'front' ? summary.frontWheel : summary.rearWheel;
+  }
+
+  function renderState(state: BuildState): void {
+    currentState = cloneState(state);
+    summary = store.getSummary();
+    const { paint } = currentState;
+    scopeOptionSelectors(currentView);
+
+    setPressed('[data-frame-id]', (button) => button.dataset.frameId === currentState.frameId);
+    setPressed('[data-groupset-id]', (button) => button.dataset.groupsetId === currentState.groupsetId);
+    root.querySelectorAll<HTMLElement>('[data-wheel-id]').forEach((button) => {
+      if (button.closest('[data-fit-strip]')) return;
+      const axle = button.dataset.axle;
+      const selected = axle === 'rear'
+        ? button.dataset.wheelId === currentState.rearWheelId
+        : button.dataset.wheelId === currentState.frontWheelId;
+      button.setAttribute('aria-pressed', String(selected));
+      button.classList.toggle('is-selected', selected);
+    });
+    setText('[data-current-wheel="front"]', `${summary.frontWheel.brand} ${summary.frontWheel.model}`);
+    setText('[data-current-wheel="rear"]', `${summary.rearWheel.brand} ${summary.rearWheel.model}`);
+
+    setText('[data-stage-frame-name]', summary.frame.name.toUpperCase());
+    setText('[data-stage-frame-brand]', summary.frame.brand);
+    setText('[data-stage-frame-position]', summary.frame.position);
+    setText('[data-paint-frame-name]', summary.frame.name.toUpperCase());
+    setText('[data-testid="weight"]', `${summary.weight.toFixed(3)} kg`);
+    setText('[data-testid="price"]', `¥ ${money.format(summary.price)}`);
+    const titles = metricTitles();
+    query('[data-metric-cell="weight"]').title = titles.weight;
+    query('[data-metric-cell="price"]').title = titles.price;
+
+    (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).forEach((key) => {
+      const value = summary.attributes[key];
+      setText(`[data-workshop-attribute="${key}"]`, Math.round(value));
+      query<HTMLElement>(`[data-workshop-bar="${key}"]`).style.width = `${Math.max(0, Math.min(100, value))}%`;
+      setText(`[data-fit-attribute="${key}"]`, Math.round(value));
+      query<HTMLElement>(`[data-fit-bar="${key}"]`).style.width = `${Math.max(0, Math.min(100, value))}%`;
+      const difference = value - fittingAttributes[key];
+      const delta = query(`[data-fit-delta="${key}"]`);
+      delta.textContent = formatDelta(difference);
+      delta.className = difference > 0.05 ? 'delta-up' : difference < -0.05 ? 'delta-down' : 'delta-even';
+    });
+
+    setPressed('[data-paint-zone]', (button) => button.dataset.paintZone === paint.activeZone);
+    setPressed('[data-color]', (button) => button.dataset.color?.toUpperCase() === activePaintColor().toUpperCase());
+    setPressed('[data-material]', (button) => button.dataset.material === paint.material);
+    setPressed('[data-finish]', (button) => button.dataset.finish === paint.finish);
+    setPressed('[data-split]', (button) => button.dataset.split === paint.splitMode);
+    setText('[data-active-zone-label]', ZONE_LABELS[paint.activeZone]);
+    query<HTMLInputElement>('[data-paint-hex]').value = activePaintColor().toUpperCase();
+    query<HTMLInputElement>('[data-paint-color-input]').value = activePaintColor();
+    (Object.keys(ZONE_LABELS) as PaintZone[]).forEach((zone) => {
+      query<HTMLElement>(`[data-zone-swatch="${zone}"]`).style.backgroundColor = paint[zone];
+    });
+
+    const ranges: Array<keyof Pick<PaintConfig, 'gradient' | 'split1' | 'split2' | 'angle1' | 'angle2'>> = [
+      'gradient', 'split1', 'split2', 'angle1', 'angle2'
+    ];
+    ranges.forEach((key) => {
+      const input = query<HTMLInputElement>(`[data-paint-range="${key}"]`);
+      input.value = String(paint[key]);
+      const suffix = key.startsWith('angle') ? '°' : '%';
+      setText(`[data-range-output="${key}"]`, `${paint[key]}${suffix}`);
+      input.disabled = paint.splitMode === 'single'
+        || (paint.splitMode === 'dual' && (key === 'split2' || key === 'angle2'));
+      input.closest('.range-control')?.classList.toggle('is-disabled', input.disabled);
+    });
+
+    const materialNames: Record<PaintMaterial, string> = { solid: '纯色漆', crackle: '冰裂', chameleon: '变色龙' };
+    const finishNames: Record<PaintFinish, string> = { gloss: '亮光', pearl: '珠光', metallic: '金属', matte: '哑光' };
+    const splitNames: Record<SplitMode, string> = { single: '单拼', dual: '双拼', triple: '三拼' };
+    setText('[data-paint-spec]', `${splitNames[paint.splitMode]} / ${materialNames[paint.material]} / ${finishNames[paint.finish]}`);
+    setText('[data-paint-colors]', `${paint.primary} · ${paint.secondary} · ${paint.accent}`);
+    query<HTMLElement>('[data-logo-color-chip]').style.backgroundColor = paint.logo;
+
+    const weightDifference = summary.weight - fittingWeight;
+    setText('[data-fit-weight-delta]', `${weightDifference > 0 ? '+' : ''}${weightDifference.toFixed(3)} kg`);
+    const priceDifference = summary.price - fittingPrice;
+    setText('[data-fit-price-delta]', `${priceDifference > 0 ? '+' : ''}¥ ${money.format(priceDifference)}`);
+    setText('[data-fit-frame]', `${summary.frame.brand} ${summary.frame.name}`);
+    setText('[data-fit-groupset]', summary.groupset.name);
+    setText('[data-fit-front]', `${summary.frontWheel.model} / ${summary.frontWheel.depth} mm`);
+    setText('[data-fit-rear]', `${summary.rearWheel.model} / ${summary.rearWheel.depth} mm`);
+    setText('[data-fit-crosswind]', selectedFittingWheel().crosswind);
+    setText('[data-fit-selection-label]', fitCategory === 'wheels'
+      ? fitMode === 'all' ? '整套轮组试装' : fitMode === 'front' ? '前轮试装' : '后轮试装'
+      : fitCategory === 'complete' ? '整车车架试装' : '传动套件试装');
+    setText('[data-fit-selection-name]', fitCategory === 'complete'
+      ? `${summary.frame.brand} ${summary.frame.name}`
+      : fitCategory === 'groupset' ? summary.groupset.name : `${selectedFittingWheel().brand} ${selectedFittingWheel().model}`);
+
+    renderGearStrip();
+    renderFittingStrip();
+    renderSavedBuilds();
+  }
+
+  function closeWheelPickers(): void {
+    root.querySelectorAll<HTMLElement>('[data-wheel-popover]').forEach((popover) => { popover.hidden = true; });
+    root.querySelectorAll<HTMLElement>('[data-action="open-wheels"]').forEach((button) => {
+      button.setAttribute('aria-expanded', 'false');
+      button.closest('.wheel-picker-wrap')?.classList.remove('is-open');
+    });
+  }
+
+  function captureFittingBaseline(): void {
+    fittingSnapshot = cloneState(store.getState());
+    const baseline = store.getSummary();
+    fittingAttributes = cloneAttributes(baseline.attributes);
+    fittingWeight = baseline.weight;
+    fittingPrice = baseline.price;
+  }
+
+  function restoreBuild(state: BuildState): void {
+    store.setFrame(state.frameId);
+    store.setWheel('front', state.frontWheelId);
+    store.setWheel('rear', state.rearWheelId);
+    store.setGroupSet(state.groupsetId);
+    store.setPaint({ ...state.paint });
+  }
+
+  function cancelFitting(): void {
+    if (!fittingSnapshot) captureFittingBaseline();
+    if (fittingSnapshot) restoreBuild(fittingSnapshot);
+    showToast('已取消试装，恢复进入本页时的配置');
+  }
+
+  function mountActiveBike(): void {
+    const stage = query<HTMLElement>(`[data-page="${currentView}"] [data-bike-stage]`);
+    bike.mount(stage);
+    bike.setViewMode(currentView === 'workshop' ? viewMode : 'full');
+    bike.setAutoRotate(autoRotate);
+    bike.update(store.getState());
+    requestAnimationFrame(() => {
+      if (!stage.closest('[hidden]')) bike.resize();
+    });
+  }
+
+  function switchView(view: AppView): void {
+    if (view === 'fitting' && currentView !== 'fitting') captureFittingBaseline();
+    currentView = view;
+    root.querySelectorAll<HTMLElement>('[data-page]').forEach((page) => {
+      const active = page.dataset.page === view;
+      page.hidden = !active;
+      page.classList.toggle('is-active', active);
+    });
+    root.querySelectorAll<HTMLElement>('[data-view]').forEach((button) => {
+      const active = button.dataset.view === view;
+      button.setAttribute('aria-selected', String(active));
+      button.classList.toggle('is-selected', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    root.querySelectorAll<HTMLElement>('[data-save-button]').forEach((button) => {
+      if (button.closest('[data-page]')?.getAttribute('data-page') === view) button.dataset.action = 'save-build';
+      else delete button.dataset.action;
+    });
+    const summarySlot = view === 'fitting'
+      ? query('[data-fitting-summary-slot]')
+      : query('[data-workshop-summary-slot]');
+    summarySlot.append(sharedSummary);
+    sharedSummary.hidden = view === 'paint';
+    document.title = `LOGAN CYCLING CLUB · ${view === 'workshop' ? '装车工坊' : view === 'paint' ? '涂装工坊' : '赛道内改装'}`;
+    mountActiveBike();
+    renderState(store.getState());
+  }
+
+  function saveBuild(button: HTMLElement): void {
+    const page = button.closest('[data-page]') ?? root;
+    const input = page.querySelector<HTMLInputElement>('[data-build-name]');
+    const name = input?.value.trim() || `${summary.frame.name} 定制方案`;
+    const saved = store.saveBuild(name);
+    if (input) input.value = '';
+    renderSavedBuilds();
+    showToast(`方案「${saved.name}」已保存到本地车库`);
+  }
+
+  function takeSnapshot(): void {
+    try {
+      const image = bike.snapshot();
+      if (!image) throw new Error('empty snapshot');
+      const link = document.createElement('a');
+      link.href = image;
+      link.download = `LOGAN-${summary.frame.id}-${Date.now()}.png`;
+      root.append(link);
+      link.click();
+      link.remove();
+      showToast('摄影完成，PNG 已开始下载');
+    } catch {
+      showToast('暂时无法生成摄影图片，请稍后重试');
+    }
+  }
+
+  root.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    const button = target.closest<HTMLButtonElement>('button');
+    if (!button || button.disabled) return;
+
+    if (button.dataset.view) {
+      switchView(button.dataset.view as AppView);
+      return;
+    }
+    if (button.dataset.frameId) {
+      store.setFrame(button.dataset.frameId);
+      return;
+    }
+    if (button.dataset.groupsetId) {
+      store.setGroupSet(button.dataset.groupsetId);
+      return;
+    }
+    if (button.dataset.wheelId) {
+      const id = button.dataset.wheelId;
+      const axle: Axle = button.dataset.axle === 'rear' ? 'rear' : 'front';
+      if (button.closest('[data-fit-strip]') && fitCategory === 'wheels' && fitMode === 'all') {
+        store.setWheel('front', id);
+        store.setWheel('rear', id);
+      } else {
+        store.setWheel(axle, id);
+      }
+      return;
+    }
+    if (button.dataset.paintZone) {
+      store.setPaint({ activeZone: button.dataset.paintZone as PaintZone });
+      return;
+    }
+    if (button.dataset.color) {
+      const color = normalizeHex(button.dataset.color);
+      if (color) updateZoneColor(color);
+      return;
+    }
+    if (button.dataset.material) {
+      store.setPaint({ material: button.dataset.material as PaintMaterial });
+      return;
+    }
+    if (button.dataset.finish) {
+      store.setPaint({ finish: button.dataset.finish as PaintFinish });
+      return;
+    }
+    if (button.dataset.split) {
+      store.setPaint({ splitMode: button.dataset.split as SplitMode });
+      return;
+    }
+    if (button.dataset.paintTab) {
+      paintTab = button.dataset.paintTab as PaintTab;
+      if (paintTab === 'logo') store.setPaint({ activeZone: 'logo' });
+      renderPaintTabs();
+      return;
+    }
+    if (button.dataset.fitMode) {
+      fitMode = button.dataset.fitMode as FitMode;
+      fitCategory = 'wheels';
+      renderFittingStrip();
+      renderState(store.getState());
+      return;
+    }
+    if (button.dataset.fitCategory) {
+      fitCategory = button.dataset.fitCategory as FitCategory;
+      renderFittingStrip();
+      renderState(store.getState());
+      return;
+    }
+    if (button.dataset.weather) {
+      weather = button.dataset.weather as Weather;
+      query<HTMLElement>('[data-weather-scene]').dataset.weatherScene = weather;
+      setPressed('[data-weather]', (item) => item.dataset.weather === weather);
+      setText('[data-scene-label]', weather === 'sunny' ? '晴日' : weather === 'dusk' ? '黄昏' : '雨夜');
+      return;
+    }
+    if (button.dataset.loadBuild) {
+      if (store.loadBuild(button.dataset.loadBuild)) {
+        switchView('workshop');
+        showToast('方案已载入，整车配置已同步');
+      } else showToast('未找到该方案，可能已被删除');
+      return;
+    }
+    if (button.dataset.deleteBuild) {
+      store.deleteBuild(button.dataset.deleteBuild);
+      renderSavedBuilds();
+      showToast('方案已从本地车库删除');
+      return;
+    }
+
+    switch (button.dataset.action) {
+      case 'save-build':
+        saveBuild(button);
+        break;
+      case 'reset-paint':
+        store.resetPaint();
+        showToast('涂装已重置为出厂设置');
+        break;
+      case 'swap-colors':
+        store.swapPrimarySecondary();
+        showToast('主色与副色已交换');
+        break;
+      case 'edit-logo':
+        paintTab = 'color';
+        renderPaintTabs();
+        break;
+      case 'open-wheels': {
+        const axle = button.dataset.axle;
+        const popover = query<HTMLElement>(`[data-wheel-popover="${axle}"]`);
+        const willOpen = popover.hidden;
+        closeWheelPickers();
+        popover.hidden = !willOpen;
+        button.setAttribute('aria-expanded', String(willOpen));
+        button.closest('.wheel-picker-wrap')?.classList.toggle('is-open', willOpen);
+        break;
+      }
+      case 'close-wheels':
+        closeWheelPickers();
+        break;
+      case 'focus': {
+        const part = button.dataset.focusPart as FocusPart;
+        activeFocus = button.dataset.focusKey ?? '';
+        bike.focus(part);
+        bike.setViewMode('detail');
+        setPressed('[data-action="view-mode"]', () => false);
+        setPressed('[data-action="focus"]', (item) => item.dataset.focusKey === activeFocus);
+        setText('[data-current-part]', `${button.textContent ?? ''} / ${summary.groupset.name}`);
+        break;
+      }
+      case 'view-mode': {
+        viewMode = button.dataset.mode === 'exploded' ? 'exploded' : 'full';
+        bike.setViewMode(viewMode);
+        activeFocus = '';
+        setPressed('[data-action="focus"]', () => false);
+        setPressed('[data-action="view-mode"]', (item) => item.dataset.mode === viewMode);
+        setText('[data-current-part]', summary.groupset.name);
+        break;
+      }
+      case 'auto-rotate':
+        autoRotate = !autoRotate;
+        bike.setAutoRotate(autoRotate);
+        button.setAttribute('aria-pressed', String(autoRotate));
+        button.classList.toggle('is-selected', autoRotate);
+        button.textContent = autoRotate ? '停止旋转' : '自动旋转';
+        break;
+      case 'snapshot':
+        takeSnapshot();
+        break;
+      case 'gear-demo':
+        gearOpen = !gearOpen;
+        renderGearStrip();
+        break;
+      case 'gear-prev':
+        gear = gear <= 1 ? 12 : gear - 1;
+        renderGearStrip();
+        break;
+      case 'gear-next':
+        gear = gear >= 12 ? 1 : gear + 1;
+        renderGearStrip();
+        break;
+      case 'fit-scroll': {
+        const strip = query('[data-fit-strip]');
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        strip.scrollBy({ left: button.dataset.direction === 'previous' ? -360 : 360, behavior: reduceMotion ? 'auto' : 'smooth' });
+        break;
+      }
+      case 'confirm-fit':
+        captureFittingBaseline();
+        renderState(store.getState());
+        showToast('安装已确认，当前配置已保留');
+        break;
+      case 'cancel-fit':
+        cancelFitting();
+        break;
+      case 'return-workshop':
+        switchView('workshop');
+        break;
+    }
+  });
+
+  root.addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement;
+    if (input.matches('[data-paint-range]')) {
+      const key = input.dataset.paintRange as 'gradient' | 'split1' | 'split2' | 'angle1' | 'angle2';
+      store.setPaint({ [key]: Number(input.value) } as Partial<PaintConfig>);
+    } else if (input.matches('[data-paint-color-input]')) {
+      const color = normalizeHex(input.value);
+      if (color) updateZoneColor(color);
+    } else if (input.matches('[data-paint-hex]')) {
+      const color = normalizeHex(input.value);
+      input.classList.toggle('is-invalid', !color);
+      if (color) updateZoneColor(color);
+    }
+  });
+
+  root.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement;
+    if (!input.matches('[data-paint-hex]')) return;
+    const color = normalizeHex(input.value);
+    if (color) updateZoneColor(color);
+    else {
+      input.value = activePaintColor().toUpperCase();
+      input.classList.remove('is-invalid');
+      showToast('请输入 6 位 HEX 色值，例如 #E0342B');
+    }
+  });
+
+  root.addEventListener('keydown', (event) => {
+    const input = event.target as HTMLInputElement;
+    if (event.key === 'Enter' && input.matches('[data-paint-hex]')) input.blur();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    closeWheelPickers();
+    if (currentView === 'fitting') cancelFitting();
+  });
+
+  renderPaintTabs();
+  switchView('workshop');
+  store.subscribe((state) => {
+    bike.update(state);
+    renderState(state);
+  });
+}
