@@ -19,7 +19,11 @@
             :class="{ active: weather === w }"
             :data-testid="`fitting-weather-${w}`"
             :aria-pressed="weather === w ? 'true' : 'false'"
+            tabindex="0"
+            role="button"
             @click="onWeather(w)"
+            @keydown.enter="onWeather(w)"
+            @keydown.space.prevent="onWeather(w)"
           >
             <text class="seg-text">{{ WEATHER_LABELS[w] }}</text>
           </view>
@@ -37,7 +41,11 @@
             :class="{ active: fitMode === m }"
             :data-testid="`fit-mode-${m}`"
             :aria-pressed="fitMode === m ? 'true' : 'false'"
+            tabindex="0"
+            role="button"
             @click="onFitMode(m)"
+            @keydown.enter="onFitMode(m)"
+            @keydown.space.prevent="onFitMode(m)"
           >
             <text class="seg-text">{{ FIT_MODE_LABELS[m] }}</text>
           </view>
@@ -54,7 +62,11 @@
             :class="{ active: fitCategory === c }"
             :data-testid="`fit-category-${c}`"
             :aria-pressed="fitCategory === c ? 'true' : 'false'"
+            tabindex="0"
+            role="button"
             @click="onCategory(c)"
+            @keydown.enter="onCategory(c)"
+            @keydown.space.prevent="onCategory(c)"
           >
             <text class="seg-text">{{ CATEGORY_LABELS[c] }}</text>
           </view>
@@ -77,7 +89,11 @@
               :data-testid="`fit-item-${fitCategory}`"
               :data-item-id="item.id"
               :aria-pressed="item.selected ? 'true' : 'false'"
+              tabindex="0"
+              role="button"
               @click="onPick(item)"
+              @keydown.enter="onPick(item)"
+              @keydown.space.prevent="onPick(item)"
             >
               <view class="fit-card-head">
                 <text class="fit-card-name">{{ item.name }}</text>
@@ -135,6 +151,7 @@
         <button class="action-btn" data-testid="fitting-cancel" @click="cancelFitting">取消试装</button>
       </view>
     </scroll-view>
+    <LbToast />
   </view>
 </template>
 
@@ -152,6 +169,8 @@ import {
 } from '../../lib/catalog';
 import { WEATHERS, WEATHER_LABELS, rideWeather, setRideWeather } from '../../lib/rideEnv';
 import type { BikeController, BuildState } from '../../lib/types';
+import LbToast from '../../components/LbToast.vue';
+import { showToast } from '../../components/toast';
 
 const FIT_MODES = ['all', 'front', 'rear'] as const;
 type FitMode = (typeof FIT_MODES)[number];
@@ -310,7 +329,7 @@ function captureBaseline(): void {
 
 function confirmFitting(): void {
   baseline.value = appStore.getState();
-  uni.showToast({ title: '安装已确认，当前配置已保留', icon: 'none' });
+  showToast('安装已确认，当前配置已保留', 'success');
 }
 
 function cancelFitting(): void {
@@ -322,7 +341,7 @@ function cancelFitting(): void {
   appStore.setWheel('rear', snap.rearWheelId);
   appStore.setGroupSet(snap.groupsetId);
   appStore.setPaint({ ...snap.paint });
-  uni.showToast({ title: '已取消试装，配置已恢复', icon: 'none' });
+  showToast('已取消试装，配置已恢复', 'info');
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -388,28 +407,18 @@ function formatPriceDelta(value: number): string {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  background: var(--lb-bg);
 }
 
+/* F-FITTING-001 天气场景：观感由 3D 侧 applyRideWeather/setRideWeather 驱动，
+   不对 .bike-stage canvas 使用 CSS filter（视觉打磨规范 §五 A5）。 */
 .stage {
   flex: none;
   height: 38vh;
   min-height: 240px;
   position: relative;
-  background: radial-gradient(ellipse at center, #171221 0%, #060608 100%);
-  transition: filter 0.4s ease;
-}
-
-/* F-FITTING-001 天气场景 CSS 滤镜 */
-.stage.scene-sunny {
-  filter: saturate(1.08) brightness(1.02);
-}
-
-.stage.scene-dusk {
-  filter: saturate(0.9) hue-rotate(-18deg) brightness(0.82) sepia(0.18);
-}
-
-.stage.scene-rain {
-  filter: saturate(0.62) brightness(0.72) contrast(1.08) hue-rotate(12deg);
+  background: radial-gradient(ellipse at center, var(--lb-scene-dusk) 0%, var(--lb-surface-0) 100%);
+  transition: background-color 300ms var(--lb-ease-in-out);
 }
 
 .stage-inner {
@@ -421,15 +430,18 @@ function formatPriceDelta(value: number): string {
   position: absolute;
   top: 16rpx;
   right: 16rpx;
-  background: rgba(10, 10, 13, 0.72);
-  border: 1rpx solid #26262e;
+  background: var(--lb-glass);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1rpx solid var(--lb-line);
   border-radius: 999rpx;
   padding: 8rpx 20rpx;
+  box-shadow: var(--lb-e2);
 }
 
 .scene-badge-text {
   font-size: 22rpx;
-  color: #e9e7e2;
+  color: var(--lb-text);
 }
 
 .panel {
@@ -439,17 +451,18 @@ function formatPriceDelta(value: number): string {
 
 .section {
   margin-bottom: 28rpx;
-  background: #141419;
-  border: 1rpx solid #26262e;
+  background: var(--lb-surface-2);
+  border: 1rpx solid var(--lb-line);
   border-radius: 16rpx;
   padding: 20rpx;
+  box-shadow: var(--lb-e1);
 }
 
 .section-title {
   display: block;
   font-size: 28rpx;
   font-weight: 700;
-  color: #e9e7e2;
+  color: var(--lb-text);
   margin-bottom: 14rpx;
 }
 
@@ -465,33 +478,59 @@ function formatPriceDelta(value: number): string {
 
 .seg-item {
   padding: 12rpx 22rpx;
-  border: 1rpx solid #26262e;
+  border: 1rpx solid var(--lb-line);
   border-radius: 12rpx;
-  background: #1a1a20;
+  background: var(--lb-surface-3);
+  transition:
+    background-color 180ms var(--lb-ease-out),
+    border-color 180ms var(--lb-ease-out),
+    transform 120ms var(--lb-ease-out),
+    box-shadow 180ms var(--lb-ease-out);
+}
+
+.seg-item:hover {
+  background: var(--lb-surface-4);
+  border-color: var(--lb-line-strong);
+}
+
+.seg-item:active {
+  transform: translateY(1px);
+}
+
+.seg-item:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: var(--lb-e1), var(--lb-glow-focus);
 }
 
 .seg-item.active {
-  border-color: #c8102e;
-  background: #1d1116;
+  border-color: var(--lb-brand);
+  background: rgba(224, 52, 43, .16);
+  box-shadow: var(--lb-e1), inset 3px 0 0 var(--lb-brand);
 }
 
 .seg-item.disabled {
-  opacity: 0.45;
+  opacity: .45;
 }
 
 .seg-text {
   font-size: 24rpx;
-  color: #a7adb8;
+  color: var(--lb-text-2);
 }
 
 .seg-item.active .seg-text {
-  color: #e9e7e2;
+  color: var(--lb-text);
 }
 
 .carousel {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  outline: none;
+}
+
+.carousel:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: var(--lb-e1), var(--lb-glow-focus);
 }
 
 .carousel-track {
@@ -504,18 +543,40 @@ function formatPriceDelta(value: number): string {
 .fit-card {
   width: 280rpx;
   flex: none;
-  background: #1a1a20;
-  border: 1rpx solid #26262e;
-  border-radius: 14rpx;
+  background: var(--lb-surface-2);
+  border: 1rpx solid var(--lb-line);
+  border-radius: 16rpx;
   padding: 16rpx;
   display: flex;
   flex-direction: column;
   gap: 8rpx;
+  transition:
+    background-color 180ms var(--lb-ease-out),
+    border-color 180ms var(--lb-ease-out),
+    transform 120ms var(--lb-ease-out),
+    box-shadow 180ms var(--lb-ease-out);
+}
+
+.fit-card:hover {
+  background: var(--lb-surface-4);
+  border-color: var(--lb-line-strong);
+  transform: translateY(-1px);
+}
+
+.fit-card:active {
+  transform: translateY(1px);
+}
+
+.fit-card:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: var(--lb-e1), var(--lb-glow-focus);
 }
 
 .fit-card.active {
-  border-color: #c8102e;
-  background: #1d1116;
+  border-color: var(--lb-brand);
+  background: rgba(224, 52, 43, .16);
+  box-shadow: var(--lb-e1), inset 3px 0 0 var(--lb-brand);
 }
 
 .fit-card-head {
@@ -527,101 +588,125 @@ function formatPriceDelta(value: number): string {
 
 .fit-card-name {
   font-size: 24rpx;
-  font-weight: 600;
-  color: #e9e7e2;
-  flex: 1;
+  font-weight: 700;
+  color: var(--lb-text);
 }
 
 .fit-card-depth {
-  font-size: 20rpx;
-  color: #c8a96a;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--lb-warning);
+  font-variant-numeric: tabular-nums;
 }
 
 .rim-graph {
+  height: 84rpx;
   display: flex;
   align-items: flex-end;
-  height: 48px;
 }
 
 .rim-bar {
   width: 8px;
-  background: linear-gradient(180deg, #c8a96a, #6b5a33);
-  border-radius: 3px;
+  background: linear-gradient(180deg, var(--lb-warning), #6b5a33);
+  border-radius: 4px;
 }
 
 .fit-card-sub {
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
+  line-height: 1.4;
 }
 
 .fit-card-price {
-  font-size: 22rpx;
-  color: #c8a96a;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--lb-warning);
+  font-variant-numeric: tabular-nums;
 }
 
 .carousel-nav {
   display: flex;
-  gap: 16rpx;
+  gap: 12rpx;
   margin-top: 14rpx;
 }
 
 .nav-btn {
   flex: 1;
   font-size: 24rpx;
-  color: #e9e7e2;
-  background: #1a1a20;
-  border: 1rpx solid #26262e;
+  color: var(--lb-text);
+  background: var(--lb-surface-3);
+  border: 1rpx solid var(--lb-line);
   border-radius: 12rpx;
   padding: 10rpx 0;
   line-height: 1.4;
+  transition:
+    background-color 180ms var(--lb-ease-out),
+    border-color 180ms var(--lb-ease-out),
+    transform 120ms var(--lb-ease-out);
+}
+
+.nav-btn:hover {
+  background: var(--lb-surface-4);
+  border-color: var(--lb-line-strong);
+}
+
+.nav-btn:active {
+  transform: translateY(1px);
 }
 
 .delta-note {
   display: block;
-  font-size: 20rpx;
-  color: #8a8f98;
+  font-size: 22rpx;
+  color: var(--lb-text-2);
   margin-bottom: 12rpx;
 }
 
 .delta-row {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 8rpx;
+  padding: 8rpx 0;
+  border-bottom: 1rpx solid var(--lb-line);
+}
+
+.delta-row:last-child {
+  border-bottom: none;
 }
 
 .delta-name {
   font-size: 24rpx;
-  color: #a7adb8;
+  color: var(--lb-text-2);
 }
 
 .delta-value {
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .delta-value.up {
-  color: #e0342b;
+  color: var(--lb-danger);
 }
 
 .delta-value.down {
-  color: #4caf50;
+  color: var(--lb-success);
 }
 
 .delta-value.flat {
-  color: #8a8f98;
+  color: var(--lb-text-2);
 }
 
 .config-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
 }
 
 .fit-label {
   font-size: 22rpx;
-  color: #c8a96a;
-  background: #1d1810;
-  border: 1rpx solid #3a3222;
+  color: var(--lb-warning);
+  background: rgba(233, 180, 76, .12);
+  border: 1rpx solid rgba(233, 180, 76, .32);
   border-radius: 999rpx;
   padding: 6rpx 18rpx;
 }
@@ -629,38 +714,67 @@ function formatPriceDelta(value: number): string {
 .config-row {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 8rpx;
+  gap: 16rpx;
+  padding: 10rpx 0;
+  border-bottom: 1rpx solid var(--lb-line);
+}
+
+.config-row:last-child {
+  border-bottom: none;
 }
 
 .config-label {
   font-size: 24rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
+  flex: none;
 }
 
 .config-value {
   font-size: 24rpx;
-  color: #e9e7e2;
+  color: var(--lb-text);
+  text-align: right;
 }
 
 .actions {
   display: flex;
   gap: 16rpx;
-  margin-bottom: 40rpx;
+  padding-bottom: 24rpx;
 }
 
 .action-btn {
   flex: 1;
   font-size: 26rpx;
-  color: #e9e7e2;
-  background: #1a1a20;
-  border: 1rpx solid #26262e;
-  border-radius: 14rpx;
+  color: var(--lb-text);
+  background: var(--lb-surface-3);
+  border: 1rpx solid var(--lb-line);
+  border-radius: 16rpx;
   padding: 16rpx 0;
   line-height: 1.4;
+  transition:
+    background-color 180ms var(--lb-ease-out),
+    border-color 180ms var(--lb-ease-out),
+    transform 120ms var(--lb-ease-out),
+    box-shadow 180ms var(--lb-ease-out);
+}
+
+.action-btn:hover {
+  background: var(--lb-surface-4);
+  border-color: var(--lb-line-strong);
+}
+
+.action-btn:active {
+  transform: translateY(1px);
 }
 
 .action-btn.primary {
-  border-color: #c8102e;
-  background: #1d1116;
+  border-color: var(--lb-brand);
+  background: rgba(224, 52, 43, .18);
+  color: var(--lb-text);
+  box-shadow: var(--lb-e1), var(--lb-glow-brand), inset 3px 0 0 var(--lb-brand);
+}
+
+.action-btn.primary:hover {
+  background: rgba(224, 52, 43, .28);
+  border-color: var(--lb-brand-hover);
 }
 </style>

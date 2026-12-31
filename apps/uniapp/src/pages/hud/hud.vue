@@ -117,6 +117,7 @@
       </view>
       <text class="hint">↑ 加速 · ↓ 刹车 · 空格 摇车 · C 切相机 · Esc 返回装车</text>
     </scroll-view>
+    <LbToast />
   </view>
 </template>
 
@@ -126,6 +127,8 @@ import { onHide, onReady, onShow } from '@dcloudio/uni-app';
 import { appStore, createBikeScene } from '../../lib/runtime';
 import { WEATHER_BASE_WIND, WEATHER_LABELS, rideWeather } from '../../lib/rideEnv';
 import type { BikeController, BuildState, RideInput, RideTelemetry } from '../../lib/types';
+import LbToast from '../../components/LbToast.vue';
+import { showToast } from '../../components/toast';
 
 const weather = rideWeather;
 const state = ref<BuildState>(appStore.getState());
@@ -274,14 +277,14 @@ let activeRecorder: MediaRecorder | null = null;
 function startRecording(): void {
   const canvas = bike?.getCanvas?.();
   if (!canvas || typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
-    uni.showToast({ title: '当前浏览器不支持骑行录制', icon: 'none' });
+    showToast('当前浏览器不支持骑行录制', 'warning');
     return;
   }
   if (recording.value) return; // 重复 start 幂等
   const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
     .find((item) => MediaRecorder.isTypeSupported(item));
   if (!mime) {
-    uni.showToast({ title: '当前浏览器不支持 WebM 录制', icon: 'none' });
+    showToast('当前浏览器不支持 WebM 录制', 'warning');
     return;
   }
   let recorder: MediaRecorder;
@@ -291,7 +294,7 @@ function startRecording(): void {
       videoBitsPerSecond: 6_000_000
     });
   } catch {
-    uni.showToast({ title: '当前浏览器不支持骑行录制', icon: 'none' });
+    showToast('当前浏览器不支持骑行录制', 'warning');
     return;
   }
   const chunks: Blob[] = [];
@@ -300,7 +303,7 @@ function startRecording(): void {
   };
   recorder.onstop = () => {
     if (chunks.length === 0) {
-      uni.showToast({ title: '未捕获到录制数据', icon: 'none' });
+      showToast('未捕获到录制数据', 'warning');
       return;
     }
     const blob = new Blob(chunks, { type: 'video/webm' });
@@ -312,7 +315,7 @@ function startRecording(): void {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-    uni.showToast({ title: '骑行录制已导出 WebM', icon: 'none' });
+    showToast('骑行录制已导出 WebM', 'success');
   };
   recorder.start(1000);
   activeRecorder = recorder;
@@ -447,13 +450,14 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  background: var(--lb-bg);
 }
 
 .stage {
   flex: none;
   height: 44vh;
   min-height: 280px;
-  background: radial-gradient(ellipse at center, #171221 0%, #060608 100%);
+  background: radial-gradient(ellipse at center, #171221 0%, var(--lb-surface-0) 100%);
 }
 
 .stage-inner {
@@ -466,12 +470,16 @@ onUnmounted(() => {
   padding: 20rpx;
 }
 
+/* HUD 玻璃卡：--lb-glass 半透明深底 + 8px backdrop blur + e1 阴影（视觉打磨规范 §4.6） */
 .card {
-  background: #141419;
-  border: 1rpx solid #26262e;
+  background: var(--lb-glass);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1rpx solid var(--lb-line);
   border-radius: 16rpx;
   padding: 20rpx;
   margin-bottom: 16rpx;
+  box-shadow: var(--lb-e1);
 }
 
 .hud-row {
@@ -496,31 +504,34 @@ onUnmounted(() => {
 .top-big {
   font-size: 44rpx;
   font-weight: 800;
-  color: #e9e7e2;
+  color: var(--lb-text);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--lb-e1), var(--lb-text-shadow-hud);
 }
 
 .top-unit {
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
 }
 
 .top-state {
   font-size: 22rpx;
-  color: #c8a96a;
+  color: var(--lb-warning);
 }
 
 .top-draft {
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
 }
 
 .top-draft.on {
-  color: #e0342b;
+  color: var(--lb-danger);
 }
 
 .top-gap {
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .telemetry {
@@ -538,12 +549,14 @@ onUnmounted(() => {
 .tele-value {
   font-size: 38rpx;
   font-weight: 700;
-  color: #e9e7e2;
+  color: var(--lb-text);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--lb-e1), var(--lb-text-shadow-hud);
 }
 
 .tele-unit {
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
 }
 
 .gauge-card {
@@ -568,8 +581,8 @@ onUnmounted(() => {
   border-radius: 50%;
   background: conic-gradient(
     from 210deg,
-    #26262e 0deg,
-    #26262e 240deg,
+    var(--lb-surface-4) 0deg,
+    var(--lb-surface-4) 240deg,
     transparent 240deg,
     transparent 360deg
   );
@@ -584,13 +597,13 @@ onUnmounted(() => {
   width: 4rpx;
   height: 120rpx;
   margin-left: -2rpx;
-  background: linear-gradient(180deg, #e0342b, #e0342b 70%, transparent);
+  background: linear-gradient(180deg, var(--lb-brand), var(--lb-brand) 70%, transparent);
   transform-origin: 50% 100%;
-  transition: transform 0.12s linear;
+  transition: transform 120ms var(--lb-ease-out);
 }
 
 .gauge-needle.reduced {
-  transition: none;
+  transition-property: none;
 }
 
 .gauge-hub {
@@ -601,7 +614,7 @@ onUnmounted(() => {
   height: 16rpx;
   margin-left: -8rpx;
   border-radius: 50%;
-  background: #c8a96a;
+  background: var(--lb-warning);
 }
 
 .gauge-readout {
@@ -610,7 +623,8 @@ onUnmounted(() => {
   left: 50%;
   transform: translateX(-50%);
   font-size: 22rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .sub-row {
@@ -621,27 +635,29 @@ onUnmounted(() => {
 
 .sub-item {
   font-size: 22rpx;
-  color: #a7adb8;
+  color: var(--lb-text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .energy-bar {
   width: 100%;
   height: 14rpx;
   margin-top: 14rpx;
-  background: #26262e;
-  border-radius: 7rpx;
+  background: var(--lb-surface-4);
+  border-radius: 8rpx;
   overflow: hidden;
 }
 
 .energy-fill {
   height: 100%;
-  background: linear-gradient(90deg, #4caf50, #c8a96a);
+  background: linear-gradient(90deg, var(--lb-success), var(--lb-warning));
 }
 
 .energy-label {
   margin-top: 8rpx;
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .env-card {
@@ -658,13 +674,14 @@ onUnmounted(() => {
 
 .env-label {
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
 }
 
 .env-value {
   font-size: 24rpx;
   font-weight: 600;
-  color: #e9e7e2;
+  color: var(--lb-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .map-card {
@@ -675,7 +692,7 @@ onUnmounted(() => {
 
 .map-title {
   font-size: 22rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
   margin-bottom: 10rpx;
 }
 
@@ -688,8 +705,8 @@ onUnmounted(() => {
 .map-path {
   position: absolute;
   inset: 14px;
-  border: 2rpx solid #3a3a44;
-  border-radius: 10rpx;
+  border: 2rpx solid var(--lb-line-strong);
+  border-radius: 12rpx;
 }
 
 .map-arrow {
@@ -699,7 +716,7 @@ onUnmounted(() => {
   margin-left: -7px;
   margin-top: -7px;
   font-size: 12px;
-  color: #e0342b;
+  color: var(--lb-brand);
   line-height: 14px;
   text-align: center;
 }
@@ -713,21 +730,43 @@ onUnmounted(() => {
 .ctrl-btn {
   flex: 1;
   font-size: 24rpx;
-  color: #e9e7e2;
-  background: #1a1a20;
-  border: 1rpx solid #26262e;
-  border-radius: 14rpx;
+  color: var(--lb-text);
+  background: var(--lb-surface-3);
+  border: 1rpx solid var(--lb-line);
+  border-radius: 16rpx;
   padding: 14rpx 0;
   line-height: 1.4;
+  transition:
+    background-color 180ms var(--lb-ease-out),
+    border-color 180ms var(--lb-ease-out),
+    transform 120ms var(--lb-ease-out),
+    box-shadow 180ms var(--lb-ease-out);
+}
+
+.ctrl-btn:hover {
+  background: var(--lb-surface-4);
+  border-color: var(--lb-line-strong);
+  transform: translateY(-1px);
+}
+
+.ctrl-btn:active {
+  transform: translateY(1px);
+}
+
+.ctrl-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: var(--lb-e1), var(--lb-glow-focus);
 }
 
 .ctrl-btn.riding {
-  border-color: #4caf50;
+  border-color: var(--lb-success);
 }
 
 .ctrl-btn.recording {
-  border-color: #e0342b;
-  background: #1d1116;
+  border-color: var(--lb-brand);
+  background: rgba(224, 52, 43, .18);
+  box-shadow: var(--lb-e1), var(--lb-glow-brand);
 }
 
 .ctrl-btn[disabled] {
@@ -738,7 +777,7 @@ onUnmounted(() => {
   display: block;
   text-align: center;
   font-size: 20rpx;
-  color: #6a6f78;
+  color: var(--lb-text-2);
   margin-bottom: 30rpx;
 }
 </style>

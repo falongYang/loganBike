@@ -115,7 +115,7 @@ function add(id, group, title, status, evidence, note, specLine) {
 }
 // A5 styles 无对 3D canvas 的 filter
 {
-  const f = cssHits(/filter\s*:\s*[^;]+/);
+  const f = cssHits(/(?<![-a-zA-Z])filter\s*:\s*[^;]+/);
   const inline = srcHits(/style\s*=\s*"[^"]*filter\s*:/, ['.vue']);
   add('A5', 'A', 'styles 中无对 .bike-stage canvas 的 filter（hue-rotate/saturate 已移除）',
     f.length === 0 && inline.length === 0 ? 'PASS' : 'FAIL',
@@ -487,19 +487,43 @@ add('A6', 'A', 'HUD 数字 2x 截图放大目检（边缘锐利、无重影）',
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
   };
   const contrast = (a, b) => { const la = lum(a); const lb = lum(b); const hi = Math.max(la, lb); const lo = Math.min(la, lb); return (hi + 0.05) / (lo + 0.05); };
-  const alpha = 0.92;
+  const paintCss = read(path.join(UNIAPP_SRC, 'pages', 'paint', 'paint.vue'));
+  const ruleM = paintCss.match(/\.swatch-name\s*\{([^}]*)\}/);
+  const ruleBody = ruleM ? ruleM[1] : '';
+  const ruleLine = ruleM ? paintCss.slice(0, ruleM.index).split('\n').length : 0;
+  const appCss = read(path.join(UNIAPP_SRC, 'App.vue'));
+  const resolveColor = (v) => {
+    let s = (v || '').trim();
+    const vm = s.match(/var\((--[a-z0-9-]+)\)/);
+    if (vm) {
+      const m = appCss.match(new RegExp(vm[1] + '\\s*:\\s*([^;]+);'));
+      s = m ? m[1].trim() : '#ffffff';
+    }
+    if (s.startsWith('#')) return { r: parse(s)[0], g: parse(s)[1], b: parse(s)[2], a: 1 };
+    const rm = s.match(/rgba?\(([^)]+)\)/);
+    if (rm) {
+      const q = rm[1].split(',').map((x) => parseFloat(x));
+      return { r: q[0], g: q[1], b: q[2], a: q[3] === undefined ? 1 : q[3] };
+    }
+    return { r: 255, g: 255, b: 255, a: 1 };
+  };
+  const fgDecl = (ruleBody.match(/(?:^|;|\s)color\s*:\s*([^;]+)/) || [])[1];
+  const bgDecl = (ruleBody.match(/background(?:-color)?\s*:\s*([^;]+)/) || [])[1];
+  const fgCol = resolveColor(fgDecl);
+  const bgCol = resolveColor(bgDecl);
+  const opaqueNameBg = bgCol.a >= 1 && !!bgDecl;
   const rows = hexes.map((h, i) => {
     const bg = parse(h);
-    const fg = bg.map((c) => c * (1 - alpha) + 255 * alpha);
-    return { hex: h, line: hexLine[i], ratio: +contrast(fg, bg).toFixed(2) };
+    const fg = opaqueNameBg ? [fgCol.r, fgCol.g, fgCol.b] : bg.map((c) => c * (1 - fgCol.a) + 255 * fgCol.a);
+    const back = opaqueNameBg ? [bgCol.r, bgCol.g, bgCol.b] : bg;
+    return { hex: h, line: hexLine[i], ratio: +contrast(fg, back).toFixed(2) };
   }).sort((a, b) => a.ratio - b.ratio);
   const failRows = rows.filter((r) => r.ratio < 4.5);
-  // 面板静态文本：#e9e7e2 on #141419  与 #a7adb8 on #141419
   const panel = contrast(parse('#e9e7e2'), parse('#141419'));
   const text2 = contrast(parse('#a7adb8'), parse('#141419'));
   add('D3', 'D', '深底上所有文本对比度 ≥4.5:1（text-2 级以上）；装饰性 text-4 不承载信息',
     failRows.length ? 'FAIL' : 'PASS',
-    [`${catalogPathRel}:${hexLine[0]} PAINT_COLORS ${hexes.length} 色；${'apps/uniapp/src/pages/paint/paint.vue:157'} .swatch-name 文字 rgba(255,255,255,0.92)；色卡底色 ${failRows.length} 色低于 4.5:1（最低 ${rows[0].hex} ${rows[0].ratio}:1，最高通过前示例）`, `面板静态对比：标题 #e9e7e2 on #141419 = ${panel.toFixed(2)}:1；次级 #a7adb8 on #141419 = ${text2.toFixed(2)}:1`],
+    [`${catalogPathRel}:${hexLine[0]} PAINT_COLORS ${hexes.length} 色；${ruleLine ? `apps/uniapp/src/pages/paint/paint.vue:${ruleLine}` : '未找到 .swatch-name 规则'} .swatch-name 文字 ${fgDecl ? fgDecl.trim() : '（未声明）'} / 背景 ${bgDecl ? bgDecl.trim() : '（无，叠在色卡上）'}${opaqueNameBg ? '（不透明名签底，与色卡底无关）' : '（半透明文字叠色卡）'}；${failRows.length ? `色卡底色 ${failRows.length} 色低于 4.5:1（最低 ${rows[0].hex} ${rows[0].ratio}:1）` : `全部 ${rows.length} 色对比度最低 ${rows[0].ratio}:1 ≥ 4.5:1`}`, `面板静态对比：标题 #e9e7e2 on #141419 = ${panel.toFixed(2)}:1；次级 #a7adb8 on #141419 = ${text2.toFixed(2)}:1`],
     failRows.length ? `色卡名（白 .92）叠加在浅色漆面色卡上对比不足：${failRows.slice(0, 8).map((r) => `${r.hex} ${r.ratio}:1`).join('，')} 等共 ${failRows.length}/${rows.length} 色 <4.5:1（#F2F0E9 等浅色漆），属承载信息的文本色卡名 → 违反 D3。` : '全部色卡名与面板文本对比度 ≥4.5:1', 366);
 }
 

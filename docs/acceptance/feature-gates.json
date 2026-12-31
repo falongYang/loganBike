@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-01T03:13:02+08:00",
+    "generatedAt": "2027-01-01T07:38:00+08:00",
     "script": "tools/acceptance/feature-gates.mjs",
     "target": "apps/uniapp/src（最终交付形态）",
     "sources": [
@@ -10,6 +10,7 @@
     ],
     "statuses": "present / partial / missing（静态符号探针）；present ≠ 行为通过，需 e2e/动态断言/人工目检。",
     "testFilesScanned": [
+      "tests/avatar.test.ts",
       "tests/catalog.test.ts",
       "tests/e2e.cjs",
       "tests/share.test.ts",
@@ -19,10 +20,10 @@
   },
   "summary": {
     "total": 81,
-    "present": 24,
+    "present": 25,
     "partial": 22,
-    "missing": 35,
-    "presenceRate": 29.6,
+    "missing": 34,
+    "presenceRate": 30.9,
     "byCategory": {
       "app": {
         "total": 4,
@@ -38,9 +39,9 @@
       },
       "paint": {
         "total": 8,
-        "present": 1,
+        "present": 2,
         "partial": 3,
-        "missing": 4
+        "missing": 3
       },
       "fitting": {
         "total": 6,
@@ -154,7 +155,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:90"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:106"
         }
       ],
       "tests": [],
@@ -218,7 +219,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:46"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:49"
         },
         {
           "label": "store.setFrame",
@@ -244,7 +245,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:55"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:60"
         }
       ],
       "tests": [],
@@ -263,14 +264,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:113"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:123"
         },
         {
           "label": "点击切换套件",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:114"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:127"
         },
         {
           "label": "store.setGroupSet",
@@ -296,14 +297,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:94"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:99"
         },
         {
           "label": "点击切换轮组",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:95"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:103"
         },
         {
           "label": "store.setWheel",
@@ -362,7 +363,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1841"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1973"
         }
       ],
       "tests": [],
@@ -388,7 +389,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1826"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1958"
         }
       ],
       "tests": [],
@@ -414,7 +415,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1863"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1995"
         }
       ],
       "tests": [],
@@ -440,7 +441,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2109"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2248"
         }
       ],
       "tests": [],
@@ -459,7 +460,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:127"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:142"
         },
         {
           "label": "store.saveBuild()",
@@ -504,14 +505,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/paint/paint.vue:34"
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:41"
         },
         {
           "label": "applyPreset 处理",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/paint/paint.vue:35"
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:45"
         },
         {
           "label": "PAINT_PRESETS 数据",
@@ -594,14 +595,14 @@
       "category": "paint",
       "title": "漆料与漆面",
       "level": "现状",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "漆料/漆面选择 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:66"
         }
       ],
       "tests": [],
@@ -653,7 +654,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/paint/paint.vue:39"
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:53"
         }
       ],
       "tests": [],
@@ -679,7 +680,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1156"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1263"
         }
       ],
       "tests": [],
@@ -717,7 +718,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:67"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:79"
         }
       ],
       "tests": [],
@@ -736,7 +737,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:100"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:116"
         }
       ],
       "tests": [],
@@ -755,7 +756,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:134"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:150"
         }
       ],
       "tests": [],
@@ -800,7 +801,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1972"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2111"
         }
       ],
       "tests": [],
@@ -819,14 +820,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:375"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:378"
         },
         {
           "label": "场景层 rideTick 遥测",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2053"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2192"
         }
       ],
       "tests": [],
@@ -878,7 +879,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1156"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1263"
         }
       ],
       "tests": [],
@@ -923,7 +924,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2042"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2181"
         }
       ],
       "tests": [],
@@ -1100,7 +1101,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:197"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:215"
         }
       ],
       "tests": [],
@@ -1273,7 +1274,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1109"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1212"
         }
       ],
       "tests": [],
@@ -1311,7 +1312,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2086"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2225"
         }
       ],
       "tests": [],
@@ -1356,7 +1357,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2076"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2215"
         }
       ],
       "tests": [],
@@ -1420,7 +1421,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1582"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1709"
         }
       ],
       "tests": [],
@@ -1588,7 +1589,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2042"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2181"
         }
       ],
       "tests": [],
@@ -1607,14 +1608,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:289"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:292"
         },
         {
           "label": "场景层 snapshot 导出（PNG）",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2109"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2248"
         }
       ],
       "tests": [
@@ -1642,7 +1643,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1726"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1855"
         }
       ],
       "tests": [],
@@ -1661,7 +1662,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1694"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1823"
         },
         {
           "label": "四个 rider 预设机位",
@@ -1837,7 +1838,9 @@
           "evidence": "0 命中"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/avatar.test.ts:5"
+      ],
       "note": "",
       "specRef": "docs/spec/角色形象系统规格.md P0 L286"
     },
@@ -1894,7 +1897,9 @@
           "evidence": "0 命中"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/avatar.test.ts:107"
+      ],
       "note": "",
       "specRef": "docs/spec/角色形象系统规格.md P0 L289"
     },
@@ -1913,7 +1918,9 @@
           "evidence": "0 命中"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/avatar.test.ts:4"
+      ],
       "note": "",
       "specRef": "docs/spec/角色形象系统规格.md P0 L290"
     },
@@ -1958,7 +1965,9 @@
           "evidence": "0 命中"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/avatar.test.ts:42"
+      ],
       "note": "",
       "specRef": "docs/spec/角色形象系统规格.md P0 L292"
     },
@@ -1984,7 +1993,9 @@
           "evidence": "apps/uniapp/src/App.vue:4"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/avatar.test.ts:6"
+      ],
       "note": "",
       "specRef": "docs/spec/角色形象系统规格.md P0 L293"
     },
@@ -2003,7 +2014,9 @@
           "evidence": "0 命中（符合\"不出现\"要求）"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/avatar.test.ts:4"
+      ],
       "note": "\"不出现死入口\"为负向断言：全源码 0 命中即满足本条；role.vue 为占位页，不含任何上传控件。",
       "specRef": "docs/spec/角色形象系统规格.md P0 L294"
     }

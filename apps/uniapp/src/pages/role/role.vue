@@ -43,6 +43,7 @@ const SPEC_POINTS = [
 <style scoped>
 .page {
   padding: 32rpx;
+  background: var(--lb-bg);
 }
 
 .hero {
@@ -53,29 +54,30 @@ const SPEC_POINTS = [
   display: block;
   font-size: 44rpx;
   font-weight: 800;
-  color: #e9e7e2;
+  color: var(--lb-text);
 }
 
 .hero-sub {
   display: block;
   font-size: 24rpx;
-  color: #c8a96a;
+  color: var(--lb-warning);
   margin-top: 8rpx;
 }
 
 .card {
-  background: #141419;
-  border: 1rpx solid #26262e;
+  background: var(--lb-surface-2);
+  border: 1rpx solid var(--lb-line);
   border-radius: 16rpx;
   padding: 24rpx;
   margin-bottom: 24rpx;
+  box-shadow: var(--lb-e1);
 }
 
 .card-title {
   display: block;
   font-size: 28rpx;
   font-weight: 700;
-  color: #e9e7e2;
+  color: var(--lb-text);
   margin-bottom: 14rpx;
 }
 
@@ -85,7 +87,7 @@ const SPEC_POINTS = [
 
 .card-item text {
   font-size: 24rpx;
-  color: #a7adb8;
+  color: var(--lb-text-2);
   line-height: 1.6;
 }
 
@@ -99,16 +101,16 @@ const SPEC_POINTS = [
 .spec-id {
   flex: none;
   font-size: 22rpx;
-  color: #c8a96a;
-  background: #1d1810;
-  border: 1rpx solid #3a3222;
+  color: var(--lb-warning);
+  background: rgba(233, 180, 76, .12);
+  border: 1rpx solid rgba(233, 180, 76, .32);
   border-radius: 8rpx;
   padding: 4rpx 14rpx;
 }
 
 .spec-text {
   font-size: 24rpx;
-  color: #a7adb8;
+  color: var(--lb-text-2);
   line-height: 1.6;
 }
 </style>

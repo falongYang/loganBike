@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-01T03:13:02+08:00",
+    "generatedAt": "2027-01-01T07:38:00+08:00",
     "script": "tools/acceptance/realism-data.mjs",
     "catalogFile": "apps/uniapp/src/lib/catalog.ts",
     "specFile": "docs/spec/现实还原规格.md",

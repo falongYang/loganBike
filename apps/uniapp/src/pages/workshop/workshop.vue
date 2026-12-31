@@ -43,7 +43,12 @@
             :class="{ active: state.frameId === frame.id }"
             data-testid="frame-option"
             :data-frame-id="frame.id"
+            tabindex="0"
+            role="button"
+            :aria-pressed="state.frameId === frame.id ? 'true' : 'false'"
             @click="appStore.setFrame(frame.id)"
+            @keydown.enter="appStore.setFrame(frame.id)"
+            @keydown.space.prevent="appStore.setFrame(frame.id)"
           >
             <text class="option-name">{{ frame.brand }} {{ frame.name }}</text>
             <text class="option-sub">{{ frame.position }} · {{ frame.weight.toFixed(3) }} kg</text>
@@ -92,7 +97,12 @@
               class="option"
               :class="{ active: axle === 'front' ? state.frontWheelId === wheel.id : state.rearWheelId === wheel.id }"
               :data-testid="`wheel-option-${axle}`"
+              tabindex="0"
+              role="button"
+              :aria-pressed="(axle === 'front' ? state.frontWheelId === wheel.id : state.rearWheelId === wheel.id) ? 'true' : 'false'"
               @click="appStore.setWheel(axle, wheel.id)"
+              @keydown.enter="appStore.setWheel(axle, wheel.id)"
+              @keydown.space.prevent="appStore.setWheel(axle, wheel.id)"
             >
               <text class="option-name">{{ wheel.brand }} {{ wheel.model }}</text>
               <text class="option-sub">{{ wheel.feature }} · 侧风 {{ wheel.crosswind }}</text>
@@ -111,7 +121,12 @@
             class="option"
             :class="{ active: state.groupsetId === group.id }"
             data-testid="groupset-option"
+            tabindex="0"
+            role="button"
+            :aria-pressed="state.groupsetId === group.id ? 'true' : 'false'"
             @click="appStore.setGroupSet(group.id)"
+            @keydown.enter="appStore.setGroupSet(group.id)"
+            @keydown.space.prevent="appStore.setGroupSet(group.id)"
           >
             <text class="option-name">{{ group.name }}</text>
             <text class="option-sub">{{ group.crank }} / {{ group.cassette }} · {{ group.style }}</text>
@@ -138,6 +153,7 @@
         </view>
       </view>
     </scroll-view>
+    <LbToast />
   </view>
 </template>
 
@@ -155,6 +171,8 @@ import {
   WHEELSETS
 } from '../../lib/catalog';
 import type { BikeController, BuildState, BuildSummary, SavedBuild } from '../../lib/types';
+import LbToast from '../../components/LbToast.vue';
+import { showToast } from '../../components/toast';
 
 const state = ref<BuildState>(appStore.getState());
 const summary = ref<BuildSummary>(appStore.getSummary());
@@ -215,10 +233,11 @@ async function shareLink(): Promise<void> {
       copied = false;
     }
   }
-  uni.showToast({
-    title: copied ? '分享链接已复制到剪贴板' : '复制失败，请手动复制链接',
-    icon: copied ? 'success' : 'none'
-  });
+  if (copied) {
+    showToast('分享链接已复制到剪贴板', 'success');
+  } else {
+    showToast('复制失败，请手动复制链接', 'warning');
+  }
 }
 
 // ── F-DATA-001 本地车库 ──
@@ -229,23 +248,23 @@ function refreshGarage(): void {
 function saveGarage(): void {
   const saved = appStore.saveBuild();
   refreshGarage();
-  uni.showToast({ title: `已保存「${saved.name}」`, icon: 'none' });
+  showToast(`已保存「${saved.name}」`, 'success');
 }
 
 function loadGarage(id: string): void {
   if (appStore.loadBuild(id)) {
     refreshGarage();
-    uni.showToast({ title: '方案已载入', icon: 'none' });
+    showToast('方案已载入', 'success');
   } else {
     refreshGarage();
-    uni.showToast({ title: '未找到该方案', icon: 'none' });
+    showToast('未找到该方案', 'warning');
   }
 }
 
 function deleteGarage(id: string): void {
   appStore.deleteBuild(id);
   refreshGarage();
-  uni.showToast({ title: '方案已删除', icon: 'none' });
+  showToast('方案已删除', 'danger');
 }
 
 function formatSavedAt(savedAt: number): string {
@@ -260,13 +279,14 @@ function formatSavedAt(savedAt: number): string {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  background: var(--lb-bg);
 }
 
 .stage {
   flex: none;
   height: 46vh;
   min-height: 300px;
-  background: radial-gradient(ellipse at center, #171221 0%, #060608 100%);
+  background: radial-gradient(ellipse at center, #171221 0%, var(--lb-surface-0) 100%);
 }
 
 .stage-inner {
@@ -288,20 +308,42 @@ function formatSavedAt(savedAt: number): string {
 .act-btn {
   flex: 1;
   font-size: 26rpx;
-  color: #e9e7e2;
-  background: #1a1a20;
-  border: 1rpx solid #3a3222;
-  border-radius: 14rpx;
+  color: var(--lb-text);
+  background: var(--lb-surface-3);
+  border: 1rpx solid var(--lb-line);
+  border-radius: 16rpx;
   padding: 16rpx 0;
   line-height: 1.4;
+  transition:
+    background-color 180ms var(--lb-ease-out),
+    border-color 180ms var(--lb-ease-out),
+    transform 120ms var(--lb-ease-out),
+    box-shadow 180ms var(--lb-ease-out);
+}
+
+.act-btn:hover {
+  background: var(--lb-surface-4);
+  border-color: var(--lb-line-strong);
+  transform: translateY(-1px);
+}
+
+.act-btn:active {
+  transform: translateY(1px);
+}
+
+.act-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: var(--lb-e1), var(--lb-glow-focus);
 }
 
 .summary-card {
-  background: #141419;
-  border: 1rpx solid #26262e;
+  background: var(--lb-surface-2);
+  border: 1rpx solid var(--lb-line);
   border-radius: 16rpx;
   padding: 24rpx;
   margin-bottom: 24rpx;
+  box-shadow: var(--lb-e1);
 }
 
 .summary-row {
@@ -318,13 +360,14 @@ function formatSavedAt(savedAt: number): string {
 
 .summary-label {
   font-size: 22rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
 }
 
 .summary-value {
   font-size: 34rpx;
   font-weight: 700;
-  color: #e9e7e2;
+  color: var(--lb-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .attr-list {
@@ -342,28 +385,29 @@ function formatSavedAt(savedAt: number): string {
 .attr-name {
   width: 120rpx;
   font-size: 22rpx;
-  color: #a7adb8;
+  color: var(--lb-text-2);
 }
 
 .attr-bar {
   flex: 1;
   height: 12rpx;
-  background: #26262e;
-  border-radius: 6rpx;
+  background: var(--lb-surface-4);
+  border-radius: 8rpx;
   overflow: hidden;
 }
 
 .attr-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #c8102e, #c8a96a);
-  border-radius: 6rpx;
+  background: linear-gradient(90deg, var(--lb-brand), var(--lb-warning));
+  border-radius: 8rpx;
 }
 
 .attr-delta {
   width: 64rpx;
   text-align: right;
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .section {
@@ -374,20 +418,27 @@ function formatSavedAt(savedAt: number): string {
   display: block;
   font-size: 28rpx;
   font-weight: 700;
-  color: #e9e7e2;
+  color: var(--lb-text);
   margin-bottom: 16rpx;
 }
 
 /* F-WORKSHOP-002 几何对比表 */
 .geo-table {
-  border: 1rpx solid #26262e;
+  border: 1rpx solid var(--lb-line);
   border-radius: 12rpx;
   overflow: hidden;
+  background: var(--lb-surface-2);
+  box-shadow: var(--lb-e1);
 }
 
 .geo-row {
   display: flex;
-  border-bottom: 1rpx solid #1e1e26;
+  border-bottom: 1rpx solid var(--lb-line);
+  transition: background-color 120ms var(--lb-ease-out);
+}
+
+.geo-row:hover {
+  background: var(--lb-surface-3);
 }
 
 .geo-row:last-child {
@@ -395,19 +446,20 @@ function formatSavedAt(savedAt: number): string {
 }
 
 .geo-row.geo-head {
-  background: #1a1a20;
+  background: var(--lb-surface-3);
 }
 
 .geo-row.is-current {
-  background: #1d1116;
+  background: rgba(224, 52, 43, .14);
 }
 
 .geo-cell {
   flex: 1;
   padding: 12rpx 8rpx;
   font-size: 20rpx;
-  color: #a7adb8;
+  color: var(--lb-text-2);
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .geo-cell.geo-name {
@@ -415,11 +467,11 @@ function formatSavedAt(savedAt: number): string {
   text-align: left;
   padding-left: 14rpx;
   font-weight: 600;
-  color: #e9e7e2;
+  color: var(--lb-text);
 }
 
 .geo-head .geo-cell {
-  color: #8a8f98;
+  color: var(--lb-text-3);
   font-weight: 400;
 }
 
@@ -430,7 +482,7 @@ function formatSavedAt(savedAt: number): string {
 .axle-label {
   display: block;
   font-size: 22rpx;
-  color: #c8a96a;
+  color: var(--lb-warning);
   margin-bottom: 10rpx;
 }
 
@@ -442,34 +494,57 @@ function formatSavedAt(savedAt: number): string {
 
 .option {
   width: 340rpx;
-  background: #141419;
-  border: 1rpx solid #26262e;
-  border-radius: 14rpx;
+  background: var(--lb-surface-2);
+  border: 1rpx solid var(--lb-line);
+  border-radius: 16rpx;
   padding: 18rpx;
   display: flex;
   flex-direction: column;
   gap: 6rpx;
+  transition:
+    background-color 180ms var(--lb-ease-out),
+    border-color 180ms var(--lb-ease-out),
+    transform 120ms var(--lb-ease-out),
+    box-shadow 180ms var(--lb-ease-out);
+}
+
+.option:hover {
+  background: var(--lb-surface-4);
+  border-color: var(--lb-line-strong);
+  transform: translateY(-1px);
+}
+
+.option:active {
+  transform: translateY(1px);
+}
+
+.option:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: var(--lb-e1), var(--lb-glow-focus);
 }
 
 .option.active {
-  border-color: #c8102e;
-  background: #1d1116;
+  border-color: var(--lb-brand);
+  background: rgba(224, 52, 43, .16);
+  box-shadow: var(--lb-e1), inset 3px 0 0 var(--lb-brand);
 }
 
 .option-name {
   font-size: 26rpx;
   font-weight: 600;
-  color: #e9e7e2;
+  color: var(--lb-text);
 }
 
 .option-sub {
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
 }
 
 .option-price {
   font-size: 22rpx;
-  color: #c8a96a;
+  color: var(--lb-warning);
+  font-variant-numeric: tabular-nums;
 }
 
 /* F-DATA-001 本地车库 */
@@ -479,18 +554,24 @@ function formatSavedAt(savedAt: number): string {
 
 .garage-empty-text {
   font-size: 22rpx;
-  color: #6a6f78;
+  color: var(--lb-text-2);
 }
 
 .garage-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #1a1a20;
-  border: 1rpx solid #26262e;
+  background: var(--lb-surface-2);
+  border: 1rpx solid var(--lb-line);
   border-radius: 12rpx;
   padding: 14rpx 18rpx;
   margin-bottom: 12rpx;
+  transition: background-color 120ms var(--lb-ease-out), border-color 120ms var(--lb-ease-out);
+}
+
+.garage-item:hover {
+  background: var(--lb-surface-4);
+  border-color: var(--lb-line-strong);
 }
 
 .garage-info {
@@ -502,12 +583,13 @@ function formatSavedAt(savedAt: number): string {
 .garage-name {
   font-size: 24rpx;
   font-weight: 600;
-  color: #e9e7e2;
+  color: var(--lb-text);
 }
 
 .garage-time {
   font-size: 20rpx;
-  color: #8a8f98;
+  color: var(--lb-text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .garage-ops {
@@ -517,17 +599,30 @@ function formatSavedAt(savedAt: number): string {
 
 .garage-btn {
   font-size: 22rpx;
-  color: #e9e7e2;
-  background: #141419;
-  border: 1rpx solid #26262e;
-  border-radius: 10rpx;
+  color: var(--lb-text);
+  background: var(--lb-surface-3);
+  border: 1rpx solid var(--lb-line);
+  border-radius: 12rpx;
   padding: 8rpx 22rpx;
   margin: 0;
   line-height: 1.4;
+  transition:
+    background-color 180ms var(--lb-ease-out),
+    border-color 180ms var(--lb-ease-out),
+    transform 120ms var(--lb-ease-out);
+}
+
+.garage-btn:hover {
+  background: var(--lb-surface-4);
+  border-color: var(--lb-line-strong);
+}
+
+.garage-btn:active {
+  transform: translateY(1px);
 }
 
 .garage-btn.danger {
-  color: #e0342b;
-  border-color: #5a2320;
+  color: var(--lb-danger);
+  border-color: rgba(255, 98, 90, .4);
 }
 </style>
