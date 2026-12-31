@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-01T03:10:25+08:00",
+    "generatedAt": "2027-01-01T03:13:02+08:00",
     "script": "tools/acceptance/feature-gates.mjs",
     "target": "apps/uniapp/src（最终交付形态）",
     "sources": [
@@ -362,7 +362,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1427"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1841"
         }
       ],
       "tests": [],
@@ -388,7 +388,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1412"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1826"
         }
       ],
       "tests": [],
@@ -414,7 +414,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1449"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1863"
         }
       ],
       "tests": [],
@@ -440,7 +440,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1652"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2109"
         }
       ],
       "tests": [],
@@ -679,7 +679,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:863"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1156"
         }
       ],
       "tests": [],
@@ -800,7 +800,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1527"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1972"
         }
       ],
       "tests": [],
@@ -826,7 +826,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1596"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2053"
         }
       ],
       "tests": [],
@@ -878,7 +878,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:863"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1156"
         }
       ],
       "tests": [],
@@ -923,7 +923,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1585"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2042"
         }
       ],
       "tests": [],
@@ -1273,7 +1273,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:817"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1109"
         }
       ],
       "tests": [],
@@ -1311,7 +1311,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1629"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2086"
         }
       ],
       "tests": [],
@@ -1356,7 +1356,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1619"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2076"
         }
       ],
       "tests": [],
@@ -1420,7 +1420,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1173"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1582"
         }
       ],
       "tests": [],
@@ -1517,7 +1517,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:128"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:130"
         },
         {
           "label": "0.8s 时长",
@@ -1588,7 +1588,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1585"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2042"
         }
       ],
       "tests": [],
@@ -1614,7 +1614,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1652"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2109"
         }
       ],
       "tests": [
@@ -1642,7 +1642,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1313"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1726"
         }
       ],
       "tests": [],
@@ -1661,7 +1661,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1281"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1694"
         },
         {
           "label": "四个 rider 预设机位",

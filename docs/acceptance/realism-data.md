@@ -1,6 +1,6 @@
 # 现实还原 · 参数级门禁结果（realism-data）
 
-> 生成时间：2027-01-01T03:10:25+08:00 ｜ 脚本：`tools/acceptance/realism-data.mjs`（只读）
+> 生成时间：2027-01-01T03:13:02+08:00 ｜ 脚本：`tools/acceptance/realism-data.mjs`（只读）
 > 数据源：`apps/uniapp/src/lib/catalog.ts`（loader：esbuild bundle → import (apps/uniapp/node_modules/esbuild)）；真值源：`docs/spec/现实还原规格.md` §2.2 / §2.3 / §3 / §4（脚本现场解析规格表，未手抄）
 > 口径：dev% = |catalog − real| / real × 100，≤2% 记 PASS；[待核] 与规格未给真值的项记 PENDING，不计分。
 

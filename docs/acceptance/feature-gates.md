@@ -1,6 +1,6 @@
 # 功能门禁结果（feature-gates）· presence 静态初筛矩阵
 
-> 生成时间：2027-01-01T03:10:25+08:00 ｜ 脚本：`tools/acceptance/feature-gates.mjs`（只读扫描 `apps/uniapp/src`）
+> 生成时间：2027-01-01T03:13:02+08:00 ｜ 脚本：`tools/acceptance/feature-gates.mjs`（只读扫描 `apps/uniapp/src`）
 > 依据：功能细化清单 §2（现状 37 条）+ §3（F-NEW-001..012）；视角与人物管理规格 §5（AC ×23）；角色形象系统规格 P0（9 条）。
 > **口径：presence 只是静态初筛。present = 所需符号/路由/控件静态存在，≠ 行为通过。** 每一条仍需 e2e 动态断言（功能细化清单 §5 的 AC）与人工目检；本脚本不给"功能完成"判 PASS。
 
@@ -40,10 +40,10 @@
 | F-WORKSHOP-003 | 套件选择 | 现状 | present | groupset-option 卡片：apps/uniapp/src/pages/workshop/workshop.vue:113；点击切换套件：apps/uniapp/src/pages/workshop/workshop.vue:114；store.setGroupSet：apps/uniapp/src/lib/store.ts:289 | 测试文件 0 命中 |
 | F-WORKSHOP-004 | 前后轮独立选择 | 现状 | present | wheel-option-${axle}：apps/uniapp/src/pages/workshop/workshop.vue:94；点击切换轮组：apps/uniapp/src/pages/workshop/workshop.vue:95；store.setWheel：apps/uniapp/src/lib/store.ts:282 | 测试文件 0 命中 |
 | F-WORKSHOP-005 | 齿比实验室 | 现状 | missing | 齿比实验室 UI：0 命中；齿比计算函数：0 命中 | 测试文件 0 命中 ｜ 场景层只有 gearGeometry（3D 网格），不是齿比实验室；UI 缺失。 |
-| F-WORKSHOP-006 | 部件聚焦 | 现状 | partial | 聚焦 UI 控件：0 命中；场景层 focus()：apps/uniapp/src/lib/bikeScene.ts:1427 | 测试文件 0 命中 ｜ 场景层有 focus(part)（bikeScene.ts:1427），UI 未接入。 |
-| F-WORKSHOP-007 | 查看模式（整车/分解） | 现状 | partial | 查看模式 UI：0 命中；场景层 setViewMode()：apps/uniapp/src/lib/bikeScene.ts:1412 | 测试文件 0 命中 ｜ 场景层 setViewMode 存在（bikeScene.ts:1412），UI 未接入。 |
-| F-WORKSHOP-008 | 自动旋转 | 现状 | partial | 自动旋转 UI：0 命中；场景层 setAutoRotate()：apps/uniapp/src/lib/bikeScene.ts:1449 | 测试文件 0 命中 ｜ 场景层 setAutoRotate 存在（bikeScene.ts:1449），UI 未接入。 |
-| F-WORKSHOP-009 | 摄影 PNG | 现状 | partial | 快照按钮 UI：0 命中；场景层 snapshot()：apps/uniapp/src/lib/bikeScene.ts:1652 | 测试文件 0 命中 ｜ 场景层 snapshot() 返回 canvas.toDataURL("image/png")（bikeScene.ts:1652-1657），UI 未接入。 |
+| F-WORKSHOP-006 | 部件聚焦 | 现状 | partial | 聚焦 UI 控件：0 命中；场景层 focus()：apps/uniapp/src/lib/bikeScene.ts:1841 | 测试文件 0 命中 ｜ 场景层有 focus(part)（bikeScene.ts:1427），UI 未接入。 |
+| F-WORKSHOP-007 | 查看模式（整车/分解） | 现状 | partial | 查看模式 UI：0 命中；场景层 setViewMode()：apps/uniapp/src/lib/bikeScene.ts:1826 | 测试文件 0 命中 ｜ 场景层 setViewMode 存在（bikeScene.ts:1412），UI 未接入。 |
+| F-WORKSHOP-008 | 自动旋转 | 现状 | partial | 自动旋转 UI：0 命中；场景层 setAutoRotate()：apps/uniapp/src/lib/bikeScene.ts:1863 | 测试文件 0 命中 ｜ 场景层 setAutoRotate 存在（bikeScene.ts:1449），UI 未接入。 |
+| F-WORKSHOP-009 | 摄影 PNG | 现状 | partial | 快照按钮 UI：0 命中；场景层 snapshot()：apps/uniapp/src/lib/bikeScene.ts:2109 | 测试文件 0 命中 ｜ 场景层 snapshot() 返回 canvas.toDataURL("image/png")（bikeScene.ts:1652-1657），UI 未接入。 |
 | F-WORKSHOP-010 | 方案保存入口 | 现状 | present | 保存按钮 UI：apps/uniapp/src/pages/workshop/workshop.vue:127；store.saveBuild()：apps/uniapp/src/lib/store.ts:312 | 测试文件 0 命中 ｜ store.saveBuild 存在（lib/store.ts），workshop 页无任何保存入口按钮。 |
 
 ## F-PAINT 现状
@@ -63,7 +63,7 @@
 
 | ID | 名称 | 级别 | presence | 证据（文件:行号 / 0 命中） | 测试标记 / 备注 |
 | --- | --- | --- | --- | --- | --- |
-| F-FITTING-001 | 天气场景 | 现状 | partial | 天气切换 UI：0 命中；场景层天气预设：apps/uniapp/src/lib/bikeScene.ts:863 | 测试文件 0 命中 ｜ RIDE_WEATHER_PRESETS 在 bikeScene.ts:862，fitting 页无天气 UI。 |
+| F-FITTING-001 | 天气场景 | 现状 | partial | 天气切换 UI：0 命中；场景层天气预设：apps/uniapp/src/lib/bikeScene.ts:1156 | 测试文件 0 命中 ｜ RIDE_WEATHER_PRESETS 在 bikeScene.ts:862，fitting 页无天气 UI。 |
 | F-FITTING-002 | 试装模式与分类 | 现状 | present | fitting 页交互元素：apps/uniapp/src/pages/fitting/fitting.vue:4 | 测试文件 0 命中 ｜ fitting.vue 为占位页（无 @click / data-testid 交互，仅文本）。 |
 | F-FITTING-003 | 配件卡带 | 现状 | present | 配件数据/卡带：apps/uniapp/src/pages/fitting/fitting.vue:67 | 测试文件 0 命中 |
 | F-FITTING-004 | 试装差值对比 | 现状 | present | 试装差值：apps/uniapp/src/pages/fitting/fitting.vue:100 | 测试文件 0 命中 |
@@ -74,12 +74,12 @@
 
 | ID | 名称 | 级别 | presence | 证据（文件:行号 / 0 命中） | 测试标记 / 备注 |
 | --- | --- | --- | --- | --- | --- |
-| F-HUD-001 | 开始 / 结束试骑 | 现状 | partial | 试骑开始/结束 UI：0 命中；场景层 setRideMode/rideTick：apps/uniapp/src/lib/bikeScene.ts:1527 | 测试文件 0 命中 ｜ bikeScene 有 setRideMode/rideTick（接口），hud 页无按钮。 |
-| F-HUD-002 | 键盘控制与遥测 | 现状 | present | 键盘控制处理：apps/uniapp/src/pages/hud/hud.vue:375；场景层 rideTick 遥测：apps/uniapp/src/lib/bikeScene.ts:1596 | 测试文件 0 命中 ｜ 遥测字段在场景层 rideTick 内生成（bikeScene.ts:1633+），页面未接键盘。 |
+| F-HUD-001 | 开始 / 结束试骑 | 现状 | partial | 试骑开始/结束 UI：0 命中；场景层 setRideMode/rideTick：apps/uniapp/src/lib/bikeScene.ts:1972 | 测试文件 0 命中 ｜ bikeScene 有 setRideMode/rideTick（接口），hud 页无按钮。 |
+| F-HUD-002 | 键盘控制与遥测 | 现状 | present | 键盘控制处理：apps/uniapp/src/pages/hud/hud.vue:375；场景层 rideTick 遥测：apps/uniapp/src/lib/bikeScene.ts:2053 | 测试文件 0 命中 ｜ 遥测字段在场景层 rideTick 内生成（bikeScene.ts:1633+），页面未接键盘。 |
 | F-HUD-003 | HUD 数据卡 | 现状 | present | HUD 数据卡 UI：apps/uniapp/src/pages/hud/hud.vue:4；RideTelemetry 类型：apps/uniapp/src/lib/types.ts:130 | 测试文件 0 命中 ｜ hud.vue 为占位页（仅"规划能力"文本列表）；RideTelemetry 类型存在但与 DOM 无绑定。 |
-| F-HUD-004 | 环境与侧风 | 现状 | partial | 环境/侧风面板：0 命中；场景层天气：apps/uniapp/src/lib/bikeScene.ts:863 | 测试文件 0 命中 |
+| F-HUD-004 | 环境与侧风 | 现状 | partial | 环境/侧风面板：0 命中；场景层天气：apps/uniapp/src/lib/bikeScene.ts:1156 | 测试文件 0 命中 |
 | F-HUD-005 | 骑行录制 | 现状 | present | 录制实现（代码）：apps/uniapp/src/pages/hud/hud.vue:105 | 测试文件 0 命中 |
-| F-HUD-006 | 骑行相机 | 现状 | partial | 相机切换 UI：0 命中；场景层 setRideCamera()：apps/uniapp/src/lib/bikeScene.ts:1585 | 测试文件 0 命中 ｜ 场景层 setRideCamera(i) 仅 2 态（rideCam % 2，bikeScene.ts:1585-1588），非规格 follow/front/firstPerson 三模式；hud 页无切换 UI。 |
+| F-HUD-006 | 骑行相机 | 现状 | partial | 相机切换 UI：0 命中；场景层 setRideCamera()：apps/uniapp/src/lib/bikeScene.ts:2042 | 测试文件 0 命中 ｜ 场景层 setRideCamera(i) 仅 2 态（rideCam % 2，bikeScene.ts:1585-1588），非规格 follow/front/firstPerson 三模式；hud 页无切换 UI。 |
 
 ## F-DATA 现状
 
@@ -103,29 +103,29 @@
 | F-NEW-008 | 撤销 / 重做 | P2 | missing | 历史栈/撤销重做：0 命中 | 测试文件 0 命中 |
 | F-NEW-009 | 分享链接粘贴导入 | P2 | partial | 粘贴导入 UI：0 命中；share.ts decodeBuildState：apps/uniapp/src/App.vue:4 | 测试文件 0 命中 |
 | F-NEW-010 | 车库管理增强（重命名/排序/筛选/删除确认） | P1 | missing | 重命名/排序/筛选/确认：0 命中 | 测试文件 0 命中 |
-| F-NEW-011 | 车把 / 码表 / 码表架分类开放 | P2 | partial | 三类数据模型/ID 字段：0 命中；cockpit 分组（3D 现有）：apps/uniapp/src/lib/bikeScene.ts:817 | 测试文件 0 命中 |
+| F-NEW-011 | 车把 / 码表 / 码表架分类开放 | P2 | partial | 三类数据模型/ID 字段：0 命中；cockpit 分组（3D 现有）：apps/uniapp/src/lib/bikeScene.ts:1109 | 测试文件 0 命中 |
 | F-NEW-012 | HUD 成就与单圈提示 | P2 | present | 成就判定/提示：apps/uniapp/src/pages/fitting/fitting.vue:5 | 测试文件 0 命中 |
 
 ## 视角与人管理 AC
 
 | ID | 名称 | 级别 | presence | 证据（文件:行号 / 0 命中） | 测试标记 / 备注 |
 | --- | --- | --- | --- | --- | --- |
-| AC-3.1 | 跟拍机位每帧 1-exp(-dt·4) 收敛，急刹后 1.5s 稳定无过冲 | 视角 | present | 跟拍阻尼公式：apps/uniapp/src/lib/bikeScene.ts:1629 | 测试文件 0 命中 ｜ 场景层骑行跟拍阻尼公式存在（bikeScene.ts:1627 camera.position.lerp(rideCamPos, 1 - Math.exp(-step*4))）；"50→0 1.5s 稳定/无回弹"需动态实测。 |
+| AC-3.1 | 跟拍机位每帧 1-exp(-dt·4) 收敛，急刹后 1.5s 稳定无过冲 | 视角 | present | 跟拍阻尼公式：apps/uniapp/src/lib/bikeScene.ts:2086 | 测试文件 0 命中 ｜ 场景层骑行跟拍阻尼公式存在（bikeScene.ts:1627 camera.position.lerp(rideCamPos, 1 - Math.exp(-step*4))）；"50→0 1.5s 稳定/无回弹"需动态实测。 |
 | AC-3.2 | FOV 随速度 40°→52° 连续过渡 | 视角 | missing | FOV 动态过渡：0 命中 | 测试文件 0 命中 ｜ 相机 FOV 在构造时固定 40°（bikeScene.ts:640），全程无 fov 赋值/插值 → 缺失。 |
-| AC-3.3 | 摇车时镜头侧向偏摆 ≤0.3m 且与车体同频 | 视角 | partial | 镜头侧向偏摆随摇车：0 命中；车体摆幅 swayAmp：apps/uniapp/src/lib/bikeScene.ts:1619 | 测试文件 0 命中 ｜ 仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts:1619-1620），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。 |
+| AC-3.3 | 摇车时镜头侧向偏摆 ≤0.3m 且与车体同频 | 视角 | partial | 镜头侧向偏摆随摇车：0 命中；车体摆幅 swayAmp：apps/uniapp/src/lib/bikeScene.ts:2076 | 测试文件 0 命中 ｜ 仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts:1619-1620），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。 |
 | AC-3.4 | 超车镜头 1.2s 完成、20s 内不重复、reducedMotion 下不触发 | 视角 | missing | 超车镜头逻辑：0 命中 | 测试文件 0 命中 |
 | AC-1.1 | 第一人称可见把横/缠带与前轮上缘（截帧目检） | 视角 | missing | firstPerson 模式：0 命中 | 测试文件 0 命中 |
-| AC-1.2 | 第一人称视点与 stemEnd 偏差 ≤0.06m，换车架随几何移动 | 视角 | partial | firstPerson 视点：0 命中；stemEnd 锚点：apps/uniapp/src/lib/bikeScene.ts:1173 | 测试文件 0 命中 |
+| AC-1.2 | 第一人称视点与 stemEnd 偏差 ≤0.06m，换车架随几何移动 | 视角 | partial | firstPerson 视点：0 命中；stemEnd 锚点：apps/uniapp/src/lib/bikeScene.ts:1582 | 测试文件 0 命中 |
 | AC-1.3 | 坡度 ±2% 俯仰 0.8°±0.1°，90rpm 无明显抖屏 | 视角 | missing | firstPerson 模式：0 命中；坡度俯仰：0 命中 | 测试文件 0 命中 |
 | AC-1.4 | 第一人称下骑手头部网格不可见，手臂/膝部可见 | 视角 | missing | firstPerson 模式：0 命中；骑手头部网格：0 命中 | 测试文件 0 命中 |
 | AC-1.5 | 第一人称只显示速度/心率/能量，切换一帧内生效 | 视角 | missing | firstPerson 模式：0 命中；视角联动 HUD：0 命中 | 测试文件 0 命中 |
-| AC-S.1 | 任意两模式切换 0.8s±0.05s smoothstep，位置与 target 同步 | 视角 | partial | smoothstep 缓动：apps/uniapp/src/lib/bikeScene.ts:128；0.8s 时长：0 命中 | 测试文件 0 命中 |
+| AC-S.1 | 任意两模式切换 0.8s±0.05s smoothstep，位置与 target 同步 | 视角 | partial | smoothstep 缓动：apps/uniapp/src/lib/bikeScene.ts:130；0.8s 时长：0 命中 | 测试文件 0 命中 |
 | AC-S.2 | FOV 与位置共用同一 t，40↔72 无突变 | 视角 | missing | FOV 过渡写入：0 命中 | 测试文件 0 命中 |
 | AC-S.3 | 切换前后遥测连续（speed 差 ≤0.5km/h，dist 单调不减） | 视角 | missing | 切换遥测保持：0 命中 | 测试文件 0 命中 |
-| AC-S.4 | C 键与 HUD 按钮均按 follow→front→firstPerson 循环 | 视角 | partial | 三模式循环：0 命中；现有 setRideCamera（2 态）：apps/uniapp/src/lib/bikeScene.ts:1585 | 测试文件 0 命中 |
-| AC-S.5 | 两种视角摄影 PNG 非空；录制中切换视角 WebM 可播放 | 视角 | present | 骑行录制代码：apps/uniapp/src/pages/hud/hud.vue:289；场景层 snapshot 导出（PNG）：apps/uniapp/src/lib/bikeScene.ts:1652 | 测试文件命中 tests/e2e.cjs:153 |
-| AC-S.6 | prefers-reduced-motion 时视角切换硬切（≤1 帧） | 视角 | partial | reducedMotion 视角切换硬切：0 命中；场景层 reducedMotion 硬切（仅跟拍 lerp）：apps/uniapp/src/lib/bikeScene.ts:1313 | 测试文件 0 命中 ｜ 场景层骑行跟拍 lerp 有 reducedMotion ? 1 硬切（bikeScene.ts:1627）；但三模式相机切换本身不存在。 |
-| AC-V.1 | 四个 rider 预设机位 tweenCamera 0.65s 到位，拖拽可打断 | 视角 | partial | tweenCamera()：apps/uniapp/src/lib/bikeScene.ts:1281；四个 rider 预设机位：0 命中 | 测试文件 0 命中 |
+| AC-S.4 | C 键与 HUD 按钮均按 follow→front→firstPerson 循环 | 视角 | partial | 三模式循环：0 命中；现有 setRideCamera（2 态）：apps/uniapp/src/lib/bikeScene.ts:2042 | 测试文件 0 命中 |
+| AC-S.5 | 两种视角摄影 PNG 非空；录制中切换视角 WebM 可播放 | 视角 | present | 骑行录制代码：apps/uniapp/src/pages/hud/hud.vue:289；场景层 snapshot 导出（PNG）：apps/uniapp/src/lib/bikeScene.ts:2109 | 测试文件命中 tests/e2e.cjs:153 |
+| AC-S.6 | prefers-reduced-motion 时视角切换硬切（≤1 帧） | 视角 | partial | reducedMotion 视角切换硬切：0 命中；场景层 reducedMotion 硬切（仅跟拍 lerp）：apps/uniapp/src/lib/bikeScene.ts:1726 | 测试文件 0 命中 ｜ 场景层骑行跟拍 lerp 有 reducedMotion ? 1 硬切（bikeScene.ts:1627）；但三模式相机切换本身不存在。 |
+| AC-V.1 | 四个 rider 预设机位 tweenCamera 0.65s 到位，拖拽可打断 | 视角 | partial | tweenCamera()：apps/uniapp/src/lib/bikeScene.ts:1694；四个 rider 预设机位：0 命中 | 测试文件 0 命中 |
 | AC-V.2 | 人物编辑面板预览位切换后 3D 视图与预设 target 一致 | 视角 | missing | 人物编辑预览位：0 命中 | 测试文件 0 命中 |
 | AC-R.1 | cadence 90rpm 时脚踏 0.667s±0.03s 过下止点，腿部 IK 无穿模 | 骑手 | missing | 骑手腿部 IK：0 命中 | 测试文件 0 命中 |
 | AC-R.2 | 摇车臀部离鞍、躯干前倾，松开 1s 内回坐姿 | 骑手 | missing | 骑手摇车姿态：0 命中 | 测试文件 0 命中 |
