@@ -17,7 +17,7 @@
         :avatar="draft"
         :camera-mode="previewMode"
         :rider-prefs="riderPrefs"
-        :active="pageVisible"
+        :active="pageVisible && !photoConfirmVisible"
       />
       <view class="mode-row" role="tablist" aria-label="预览视角" data-testid="role-preview-modes">
         <view
@@ -114,6 +114,48 @@
         </view>
       </view>
       <text class="section-note">默认形象不可删除；删除默认形象前请先把其他形象设为默认。达到 {{ AVATAR_LIMIT }} 个上限时新建会自动淘汰最早的非默认形象并提示。存储键为 logan-cycling-avatars-v1，刷新后自动回读。</text>
+    </view>
+
+    <!-- 照片生成形象（需求8：本地启发式管线，仅本机内存处理，不上传不落盘） -->
+    <view class="card" data-testid="role-photo-card">
+      <view class="card-head">
+        <text class="card-title">照片生成形象</text>
+        <text class="card-meta">本机估算 · 不上传 · 不落盘</text>
+      </view>
+      <view class="btn-row">
+        <view class="btn" role="button" tabindex="0" data-testid="role-photo-pick" @click="pickPhotoFile" @keydown.enter.prevent="pickPhotoFile" @keydown.space.prevent="pickPhotoFile">
+          <text>📷 选择照片</text>
+        </view>
+        <view class="btn" role="button" tabindex="0" data-testid="role-photo-pick-video" @click="pickVideoFile" @keydown.enter.prevent="pickVideoFile" @keydown.space.prevent="pickVideoFile">
+          <text>🎬 选择视频</text>
+        </view>
+      </view>
+      <!-- H5 file input：仅本机内存读取；红线：禁用 uni 系 choose/upload 等一切上传路径 -->
+      <text class="section-note" data-testid="role-photo-status">{{ photoStatus }}</text>
+
+      <view v-if="photoConfirmVisible && photoPreviewConfig" class="photo-confirm" data-testid="role-photo-confirm">
+        <view class="card-head">
+          <text class="card-title">确认预览</text>
+          <text class="card-meta">置信度 {{ photoConfidence }}%</text>
+        </view>
+        <AvatarPreview :avatar="photoPreviewConfig" :camera-mode="'front'" :rider-prefs="null" :active="true" />
+        <view class="photo-estimates" data-testid="role-photo-estimates">
+          <view v-for="row in photoEstimateRows" :key="row.label" class="photo-estimate-row" data-testid="role-photo-estimate">
+            <text class="photo-estimate-label">{{ row.label }}</text>
+            <text class="photo-estimate-value">{{ row.value }}</text>
+            <text class="photo-estimate-tag">{{ row.tag }}</text>
+          </view>
+        </view>
+        <text class="section-note">这是风格化映射，不是照片复刻；所有估算值可在编辑器手动修正。</text>
+        <view class="btn-row">
+          <view class="btn primary" role="button" tabindex="0" data-testid="role-photo-confirm-save" @click="savePhotoAvatar" @keydown.enter.prevent="savePhotoAvatar" @keydown.space.prevent="savePhotoAvatar">
+            <text>✅ 确认入库</text>
+          </view>
+          <view class="btn" role="button" tabindex="0" data-testid="role-photo-cancel" @click="cancelPhotoEstimate" @keydown.enter.prevent="cancelPhotoEstimate" @keydown.space.prevent="cancelPhotoEstimate">
+            <text>放弃</text>
+          </view>
+        </view>
+      </view>
     </view>
 
     <!-- 编辑器 -->
@@ -681,8 +723,8 @@
     <view class="card" data-testid="role-privacy-card">
       <text class="card-title">隐私说明</text>
       <view class="privacy-note" data-testid="role-privacy-note">
-        <text class="privacy-title">照片 / 视频形象上传暂不开放</text>
-        <text class="privacy-text">当前版本只支持本地参数化捏脸、JSON 与链接分享：不上传照片或视频，不采集人脸数据，不调用摄像头。形象只保存在本机浏览器 localStorage（logan-cycling-avatars-v1），清除站点数据后会被重置为 3 个预设。</text>
+        <text class="privacy-title">照片 / 视频仅本机处理，不上传不落盘</text>
+        <text class="privacy-text">照片生成形象走本地启发式管线：文件仅在本机内存中解析（createImageBitmap / canvas / video 抽帧），原始像素即用即弃，确认后只存派生参数；无任何上传、外传或摄像头采集路径。形象只保存在本机浏览器 localStorage（logan-cycling-avatars-v1），清除站点数据后会被重置为 3 个预设。</text>
       </view>
     </view>
 
@@ -750,6 +792,16 @@ import type {
   RiderViewPrefs,
   ShoeStyle
 } from '../../lib/types';
+import {
+  VIDEO_MAX_SECONDS,
+  estimateAvatarFromPhoto,
+  sharpnessScore,
+  validateFrameSharpness,
+  validateImageDimensions,
+  validatePhotoFile,
+  validateVideoFile
+} from '../../lib/photo-heuristics';
+import type { AvatarEstimates, RasterPixels } from '../../lib/photo-heuristics';
 import AvatarPreview from '../../components/AvatarPreview.vue';
 import AvatarJsonBox from '../../components/AvatarJsonBox.vue';
 import LbSlider from '../../components/LbSlider.vue';
@@ -791,6 +843,23 @@ const shareText = ref('');
 const shareOutput = ref('');
 const riders = ref<RiderProfile[]>([]);
 const currentRider = ref<RiderProfile | null>(null);
+
+/* ===== 需求8：照片/视频 → 形象（本地启发式管线；仅本机内存，不上传不落盘） ===== */
+// uni-app H5 会把模板里的 file input 标签编译成 uni-input 组件（无文件选择能力），
+// 因此 file input 由点击时动态创建（仅本机内存读取，用完即移除）。
+let photoActiveInputs: HTMLInputElement[] = [];
+const photoStatus = ref('等待选择照片或视频。文件仅在本机内存中解析，不上传、不落盘。');
+const photoConfirmVisible = ref(false);
+const photoPreviewConfig = ref<AvatarConfig | null>(null);
+const photoConfidence = ref(0);
+const photoEstimateRows = ref<Array<{ label: string; value: string; tag: string }>>([]);
+
+let photoObjectUrls: string[] = [];
+let photoVideoMedia: HTMLVideoElement | null = null;
+
+const PHOTO_PREVIEW_MAX_SIDE = 512;
+const PHOTO_NAME = '照片形象';
+const PHOTO_HAIR_CLASS_LABELS: Record<string, string> = { long: '长发', short: '短发', buzz: '极短' };
 
 const draftName = computed(() => draft.value.name.trim() || '未命名形象');
 const paintColors = computed(() => {
@@ -1302,6 +1371,214 @@ function setPreviewMode(mode: RideCameraMode): void {
   previewMode.value = mode;
 }
 
+/* ===== 需求8：照片/视频生成形象（移植根 src/ui.ts photoModal 流程） ===== */
+function releasePhotoResources(): void {
+  photoPreviewConfig.value = null;
+  photoEstimateRows.value = [];
+  photoConfirmVisible.value = false;
+  for (const url of photoObjectUrls) URL.revokeObjectURL(url);
+  photoObjectUrls = [];
+  if (photoVideoMedia) {
+    photoVideoMedia.pause();
+    photoVideoMedia.removeAttribute('src');
+    photoVideoMedia.load();
+    photoVideoMedia = null;
+  }
+}
+
+function resetPhotoInputs(): void {
+  for (const input of photoActiveInputs) input.remove();
+  photoActiveInputs = [];
+}
+
+function openPhotoFileInput(accept: string, onChange: (event: Event) => void): void {
+  resetPhotoInputs();
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.style.display = 'none';
+  input.addEventListener(
+    'change',
+    (event) => {
+      onChange(event);
+      input.remove();
+      photoActiveInputs = photoActiveInputs.filter((item) => item !== input);
+    },
+    { once: true }
+  );
+  document.body.appendChild(input);
+  photoActiveInputs.push(input);
+  input.click();
+}
+
+function pickPhotoFile(): void {
+  releasePhotoResources();
+  openPhotoFileInput('image/jpeg,image/png,image/webp', onPhotoFileChange);
+}
+
+function pickVideoFile(): void {
+  releasePhotoResources();
+  openPhotoFileInput('video/mp4,video/webm,video/quicktime', onVideoFileChange);
+}
+
+function onPhotoFileChange(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files && input.files.length > 0 ? input.files[0] : null;
+  if (file) void handlePhotoFile(file);
+}
+
+function onVideoFileChange(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files && input.files.length > 0 ? input.files[0] : null;
+  if (file) void handleVideoFile(file);
+}
+
+/** 离屏 canvas 缩采样到最长边 512 再读像素（内存即用即弃）。 */
+function rasterFromSource(source: CanvasImageSource, sourceWidth: number, sourceHeight: number): RasterPixels {
+  const scale = Math.min(1, PHOTO_PREVIEW_MAX_SIDE / Math.max(sourceWidth, sourceHeight));
+  const w = Math.max(1, Math.round(sourceWidth * scale));
+  const h = Math.max(1, Math.round(sourceHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('canvas 2d 上下文不可用');
+  ctx.drawImage(source, 0, 0, w, h);
+  const imageData = ctx.getImageData(0, 0, w, h);
+  return { width: w, height: h, data: imageData.data };
+}
+
+function showPhotoEstimate(config: AvatarConfig, confidence: number, estimates: AvatarEstimates): void {
+  photoPreviewConfig.value = config;
+  photoConfidence.value = confidence;
+  const estimateTag = '估算值，可手动修正';
+  photoEstimateRows.value = [
+    { label: '肤色', value: estimates.skinTone, tag: estimateTag },
+    { label: '发色', value: estimates.hairColor, tag: estimates.hairColorConfident ? estimateTag : '暗像素不足，取中性发色，建议手动修正' },
+    { label: '发型', value: `${PHOTO_HAIR_CLASS_LABELS[estimates.hairClass] ?? estimates.hairClass} → ${HAIR_LABELS[estimates.hairStyle]}`, tag: estimateTag },
+    { label: '身高', value: `${estimates.heightCm}cm`, tag: estimateTag },
+    { label: '体重感', value: `${estimates.weightIndex} / 100`, tag: estimateTag },
+    { label: '置信度', value: `${confidence}%`, tag: '低于阈值将拒绝生成' }
+  ];
+  photoStatus.value = `✅ 本机估算完成（置信度 ${confidence}%）。这是风格化映射，不是照片复刻。`;
+  photoConfirmVisible.value = true;
+}
+
+async function handlePhotoFile(file: File): Promise<void> {
+  const fileCheck = validatePhotoFile({ type: file.type, size: file.size });
+  if (!fileCheck.ok) {
+    photoStatus.value = `❌ ${fileCheck.reason}`;
+    return;
+  }
+  photoStatus.value = '正在本机解析照片（不上传）…';
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    photoStatus.value = '❌ 图片解码失败，请换一张照片';
+    return;
+  }
+  const dimensionCheck = validateImageDimensions(bitmap.width, bitmap.height);
+  if (!dimensionCheck.ok) {
+    bitmap.close();
+    photoStatus.value = `❌ ${dimensionCheck.reason}`;
+    return;
+  }
+  const pixels = rasterFromSource(bitmap, bitmap.width, bitmap.height);
+  bitmap.close();
+  const result = estimateAvatarFromPhoto(pixels, PHOTO_NAME);
+  if (!result.ok) {
+    photoStatus.value = `❌ ${result.reason}`;
+    return;
+  }
+  showPhotoEstimate(result.config, result.confidence, result.estimates);
+}
+
+function seekVideo(video: HTMLVideoElement, time: number): Promise<void> {
+  return new Promise((resolve) => {
+    const onSeeked = (): void => {
+      video.removeEventListener('seeked', onSeeked);
+      resolve();
+    };
+    video.addEventListener('seeked', onSeeked);
+    video.currentTime = time;
+  });
+}
+
+async function handleVideoFile(file: File): Promise<void> {
+  const preCheck = validateVideoFile({ type: file.type, size: file.size });
+  if (!preCheck.ok) {
+    photoStatus.value = `❌ ${preCheck.reason}`;
+    return;
+  }
+  photoStatus.value = '正在本机解析视频（不上传）…';
+  const url = URL.createObjectURL(file);
+  photoObjectUrls.push(url);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.preload = 'auto';
+  video.src = url;
+  photoVideoMedia = video;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      video.onloadedmetadata = () => resolve();
+      video.onerror = () => reject(new Error('metadata'));
+    });
+  } catch {
+    photoStatus.value = '❌ 视频元数据读取失败，请换一个视频';
+    return;
+  }
+  const durationCheck = validateVideoFile({ type: file.type, size: file.size }, video.duration);
+  if (!durationCheck.ok) {
+    photoStatus.value = `❌ ${durationCheck.reason}`;
+    return;
+  }
+  // 逐秒抽帧，拉普拉斯方差取最清晰帧（规格 §2.4 P1）。
+  let best: { score: number; pixels: RasterPixels | null; t: number } = { score: -1, pixels: null, t: 0 };
+  let sampled = 0;
+  const total = Math.max(1, Math.floor(Math.min(video.duration, VIDEO_MAX_SECONDS)));
+  for (let t = 0; t < total; t += 1) {
+    await seekVideo(video, Math.min(t, Math.max(0, video.duration - 0.05)));
+    const pixels = rasterFromSource(video, video.videoWidth, video.videoHeight);
+    const score = sharpnessScore(pixels);
+    sampled += 1;
+    if (score > best.score) best = { score, pixels, t };
+  }
+  const frameCheck = validateFrameSharpness(best.score, sampled);
+  if (!frameCheck.ok || !best.pixels) {
+    photoStatus.value = `❌ ${frameCheck.ok ? '未能取出有效帧' : frameCheck.reason}`;
+    return;
+  }
+  photoStatus.value = `已选取最清晰帧 @${best.t}s，正在本机估算…`;
+  const result = estimateAvatarFromPhoto(best.pixels, PHOTO_NAME);
+  if (!result.ok) {
+    photoStatus.value = `❌ ${result.reason}（最佳帧 @${best.t}s）`;
+    return;
+  }
+  showPhotoEstimate(result.config, result.confidence, result.estimates);
+}
+
+function savePhotoAvatar(): void {
+  const config = photoPreviewConfig.value;
+  if (!config) return;
+  const created = createAvatarSmart(config, PHOTO_NAME);
+  if (!created) {
+    showToast('形象入库失败，请稍后再试', 'warning');
+    return;
+  }
+  releasePhotoResources(); // 原始像素即弃：确认保存后只保留派生参数
+  resetPhotoInputs();
+  refresh(); // 同步形象库列表与当前形象状态
+  photoStatus.value = `照片估算形象「${created.name}」已存入形象库（仅存派生参数，原始像素已释放）。`;
+  showToast(`照片估算形象「${created.name}」已存入形象库（仅存派生参数）`, 'success');
+}
+
+function cancelPhotoEstimate(): void {
+  releasePhotoResources();
+  resetPhotoInputs();
+  photoStatus.value = '已放弃本次估算，原始像素已释放。';
+}
+
 /* ===== 生命周期 ===== */
 const unsubscribeApp = appStore.subscribe((next) => {
   state.value = next;
@@ -1323,6 +1600,8 @@ onHide(() => {
 onUnmounted(() => {
   pageVisible.value = false;
   unsubscribeApp();
+  releasePhotoResources(); // 隐私红线兜底：离开页面即释放原始像素与对象 URL
+  resetPhotoInputs(); // 兜底：移除未消费的动态 file input
 });
 </script>
 
@@ -1870,5 +2149,48 @@ onUnmounted(() => {
   color: var(--lb-text-2);
   font-size: 22rpx;
   line-height: 1.5;
+}
+
+.photo-input {
+  display: none;
+}
+
+.photo-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid var(--lb-line);
+}
+
+.photo-estimates {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.photo-estimate-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  flex-wrap: wrap;
+}
+
+.photo-estimate-label {
+  min-width: 96rpx;
+  color: var(--lb-text-2);
+  font-size: 22rpx;
+}
+
+.photo-estimate-value {
+  color: var(--lb-text);
+  font-size: 24rpx;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.photo-estimate-tag {
+  color: var(--lb-text-2);
+  font-size: 20rpx;
 }
 </style>

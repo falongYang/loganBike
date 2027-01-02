@@ -192,14 +192,32 @@ describe('角色页 P0 契约（角色形象系统规格）', () => {
     expect(roleVue).toContain('avatarStore.deleteAvatar(id)');
   });
 
-  it('照片/视频上传不开放：仅有隐私说明，无可点死入口', () => {
+  it('需求8 照片生成形象：本机管线可用，且无任何上传/摄像头路径（隐私红线）', () => {
     expect(roleVue).toContain('data-testid="role-privacy-note"');
-    expect(roleVue).toContain('照片 / 视频形象上传暂不开放');
-    expect(roleVue).not.toContain('type="file"');
+    expect(roleVue).toContain('照片 / 视频仅本机处理，不上传不落盘');
+    // 需求8 新契约：本机 file input 管线开放（jpg/png/webp ≤10MB；视频 mp4/webm/mov ≤60s）
+    expect(roleVue).toContain('data-testid="role-photo-card"');
+    expect(roleVue).toContain('data-testid="role-photo-pick"');
+    expect(roleVue).toContain('data-testid="role-photo-pick-video"');
+    expect(roleVue).toContain('data-testid="role-photo-confirm"');
+    expect(roleVue).toContain('data-testid="role-photo-estimate"');
+    expect(roleVue).toContain("from '../../lib/photo-heuristics'");
+    expect(roleVue).toContain('estimateAvatarFromPhoto');
+    expect(roleVue).toContain('sharpnessScore');
+    expect(roleVue).toContain('validateFrameSharpness');
+    expect(roleVue).toContain("'image/jpeg,image/png,image/webp'");
+    expect(roleVue).toContain("'video/mp4,video/webm,video/quicktime'");
+    // uni-app H5 不支持模板 file input（编译成 uni-input），改为点击时动态创建
+    expect(roleVue).toContain("input.type = 'file'");
+    expect(roleVue).toContain("createElement('input')");
+    // 隐私红线：仅本机内存处理——禁 uni.chooseFile / uni.uploadFile / 上传 / 摄像头
+    expect(roleVue).toContain('不上传');
+    expect(roleVue).not.toContain('uni.chooseFile');
+    expect(roleVue).not.toContain('uploadFile');
     expect(roleVue).not.toContain('getUserMedia');
-    expect(roleVue).not.toContain('选择照片');
-    expect(roleVue).not.toContain('选择视频');
-    expect(roleVue).not.toContain('<input');
+    expect(roleVue).not.toContain('XMLHttpRequest');
+    // 原始像素即用即弃：确认入库/放弃/离开页面均释放
+    expect(roleVue).toContain('releasePhotoResources');
     expect(roleVue).not.toContain('<textarea');
   });
 
