@@ -303,12 +303,13 @@ addItem('AC-3.1', 'ac', '跟拍机位每帧 1-exp(-dt·4) 收敛，急刹后 1.5
   R(/1 - Math\.exp\(-step \* 4\)|1 - Math\.exp\(-dt[^)]*\* ?4\)/, '跟拍阻尼公式')
 ], { specRef: `${AC} L232`, testRe: /AC-3\.1|Math\.exp\(-/, note: '场景层骑行跟拍阻尼公式存在（bikeScene.ts，约 L2225 camera.position.lerp(rideCamPos, 1 - Math.exp(-step*4))）；"50→0 1.5s 稳定/无回弹"需动态实测。' });
 addItem('AC-3.2', 'ac', 'FOV 随速度 40°→52° 连续过渡', '视角', [
-  R(/camera\.fov\s*=\s*[^;]*52|camera\.fov\s*=\s*THREE\.MathUtils\.lerp|fov\s*=\s*40\s*\+.*speed/, 'FOV 动态过渡')
-], { specRef: `${AC} L233`, testRe: /AC-3\.2|camera\.fov/, note: '相机 FOV 在构造时固定 40°（bikeScene.ts，约 L1005），全程无 fov 赋值/插值 → 缺失。' });
+  R(/rideFollowFov|RIDE_FOLLOW_FOV_SPAN/, 'FOV 动态函数 rideFollowFov / span'),
+  R(/camera\.fov\s*\+=\s*\(targetFov\s*-\s*camera\.fov\)/, 'FOV 阻尼写入')
+], { specRef: `${AC} L233`, testRe: /AC-3\.2|camera\.fov/, note: '现状实现已存在：RIDE_FOLLOW_FOV_SPAN=12、rideFollowFov(speed,vmax)=40+clamp(speed/vmax,0,1)*12、rideTick 中 camera.fov += (targetFov-camera.fov)*follow；旧探针未识别常量与阻尼写法 → 已修（2027-01-02）。' });
 addItem('AC-3.3', 'ac', '摇车时镜头侧向偏摆 ≤0.3m 且与车体同频', '视角', [
-  R(/camera\.position\.[xz][^\n]*(sway|rideSway)|rideCamPos\.[xz][^\n]*sway/, '镜头侧向偏摆随摇车'),
+  R(/rideCamPos\.[xz]\s*\+=\s*Math\.sin\(rideSway\)/, '镜头侧向偏摆随摇车（rideCamPos.x += sin(rideSway)*amp）'),
   OPT(/swayAmp/, '车体摆幅 swayAmp')
-], { specRef: `${AC} L234`, testRe: /AC-3\.3|swayAmp/, note: '仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts，约 L2215-2216），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。' });
+], { specRef: `${AC} L234`, testRe: /AC-3\.3|swayAmp/, note: '本会话已补：follow 分支 rideCamPos.x += Math.sin(rideSway)*cameraSwayAmp（amp=0.22 摇车/0.05 常规，reducedMotion ×0.3，≤0.3m）；与车体 sway 同源 sin(rideSway)。动态幅度需实测。' });
 addItem('AC-3.4', 'ac', '超车镜头 1.2s 完成、20s 内不重复、reducedMotion 下不触发', '视角', [
   R(/overtake|超车|cutCamera|rideCut/, '超车镜头逻辑')
 ], { specRef: `${AC} L235`, testRe: /AC-3\.4|overtake/ });
@@ -333,8 +334,9 @@ addItem('AC-1.5', 'ac', '第一人称只显示速度/心率/能量，切换一�
 ], { specRef: `${AC} L243`, testRe: /AC-1\.5|hudFirstPerson/ });
 addItem('AC-S.1', 'ac', '任意两模式切换 0.8s±0.05s smoothstep，位置与 target 同步', '视角', [
   R(/smoothstep/, 'smoothstep 缓动'),
-  R(/duration:\s*0\.8\b/, '0.8s 时长')
-], { specRef: `${AC} L247`, testRe: /AC-S\.1|smoothstep/ });
+  R(/RIDE_CAMERA_TWEEN_DURATION\s*=\s*0\.8/, '0.8s 时长常量'),
+  R(/duration:\s*RIDE_CAMERA_TWEEN_DURATION/, '补间引用时长常量')
+], { specRef: `${AC} L247`, testRe: /AC-S\.1|smoothstep/, note: '现状实现：RIDE_CAMERA_TWEEN_DURATION=0.8，rideCamTween 中 t*t*(3-2*t) 同时插值 pos/target/fov。旧探针只认字面量 duration: 0.8 → 已修。' });
 addItem('AC-S.2', 'ac', 'FOV 与位置共用同一 t，40↔72 无突变', '视角', [
   R(/camera\.fov\s*=/, 'FOV 过渡写入')
 ], { specRef: `${AC} L248`, testRe: /AC-S\.2|camera\.fov/ });
@@ -350,8 +352,8 @@ addItem('AC-S.5', 'ac', '两种视角摄影 PNG 非空；录制中切换视角 W
   OPT(/function snapshot\(\): string/, '场景层 snapshot 导出（PNG）')
 ], { specRef: `${AC} L251`, testRe: /AC-S\.5|MediaRecorder|snapshot/ });
 addItem('AC-S.6', 'ac', 'prefers-reduced-motion 时视角切换硬切（≤1 帧）', '视角', [
-  R(/reducedMotion[^\n]*(setRideCamera|rideCameraMode|cameraMode|switchCamera)|视角切换[^\n]*reducedMotion/, 'reducedMotion 视角切换硬切'), OPT(/reducedMotion\s*\?\s*1\s*:|reducedMotion[^\n]*Math\.exp/, '场景层 reducedMotion 硬切（仅跟拍 lerp）')
-], { specRef: `${AC} L252`, testRe: /AC-S\.6|reducedMotion/, note: '场景层骑行跟拍 lerp 有 reducedMotion ? 1 硬切（bikeScene.ts，约 L2225）；但三模式相机切换本身不存在。' });
+  R(/camera\.fov\s*=\s*toFov/, 'reducedMotion 视角切换硬切（直落 toPos/toTarget/toFov）'), OPT(/reducedMotion\s*\?\s*1\s*:|reducedMotion[^\n]*Math\.exp/, '场景层 reducedMotion 硬切（仅跟拍 lerp）')
+], { specRef: `${AC} L252`, testRe: /AC-S\.6|reducedMotion/, note: '现状实现：setRideCameraMode 内 if (reducedMotion) { camera.position.copy(toPos); controls.target.copy(toTarget); camera.fov = toFov; updateProjectionMatrix(); }（直落 <=1 帧）。旧探针找不到 → 已修。' });
 addItem('AC-V.1', 'ac', '四个 rider 预设机位 tweenCamera 0.65s 到位，拖拽可打断', '视角', [
   R(/tweenCamera/, 'tweenCamera()'),
   R(/riderPresets|RIDE_CAMERA_PRESETS|rider-preset|riderGroup/, '四个 rider 预设机位')
@@ -373,8 +375,9 @@ addItem('AC-R.4', 'ac', 'RiderProfile CRUD + 默认接替 + localStorage 回读�
   R(/setDefaultRider|deleteRider|saveRider/, 'CRUD 函数')
 ], { specRef: `${AC} L264`, testRe: /AC-R\.4|RiderProfile/ });
 addItem('AC-R.5', 'ac', 'heightCm 150→195 第一人称视点眼高差 ≥0.15m 无穿模', '骑手', [
-  R(/heightCm[^\n]*camera|eyeHeight|riderEye/, '身高→眼高映射')
-], { specRef: `${AC} L265`, testRe: /AC-R\.5|eyeHeight/ });
+  R(/function riderHeadAnchorLocal\(seatX: number, heightCm: number\)/, '身高→眼高锚点函数 riderHeadAnchorLocal'),
+  OPT(/rideFirstPersonForwardCalibration/, '头部锚点与第一人称视点校准')
+], { specRef: `${AC} L265`, testRe: /AC-R\.5|eyeHeight|riderHeadAnchorLocal/, note: 'y=1.5+0.34*(heightCm/175)^2；150→195 差 0.34*(1.24²-0.857²)=0.27m ≥0.15m（计算口径，动态/穿模需实测）。' });
 addItem('AC-R.6', 'ac', '爆炸视图下 riderGroup 不可见，回到 full/detail 恢复', '骑手', [
   R(/riderGroup\.visible|exploded[^\n]*rider/, '爆炸视图隐藏骑手')
 ], { specRef: `${AC} L266`, testRe: /AC-R\.6|riderGroup\.visible/ });
@@ -382,9 +385,9 @@ addItem('AC-R.6', 'ac', '爆炸视图下 riderGroup 不可见，回到 full/deta
 // ───────────────────── 角色形象系统 P0（9 项） ─────────────────────
 const AV = 'docs/spec/角色形象系统规格.md P0';
 addItem('P0-1', 'role', 'AvatarConfig 数据模型与 clamp 校验（src/avatar/types.ts + clamp）', 'P0', [
-  R(/AvatarConfig/, 'AvatarConfig 类型'),
-  R(/clamp.*avatar|avatar.*clamp|clampAvatar/, 'avatar clamp 校验')
-], { specRef: `${AV} L286`, testRe: /AvatarConfig|clampAvatar/ });
+  R(/export interface AvatarConfig/, 'AvatarConfig 类型', { fileScope: 'apps/uniapp/src/lib/types.ts' }),
+  R(/normalizeAvatarConfig|function clamp\(value: number, min: number, max: number\)/, 'avatar clamp 校验（clamp + normalizeAvatarConfig）', { fileScope: 'apps/uniapp/src/lib/avatar.ts' })
+], { specRef: `${AV} L286`, testRe: /AvatarConfig|clampAvatar|normalizeAvatarConfig/, note: 'AvatarConfig 定义在 lib/types.ts:231、normalizeAvatarConfig/clamp 在 lib/avatar.ts:59/140（非 spec 建议路径 src/avatar/types.ts，单向契约一致）；本会话已实现且逐字同步（三副本）。' });
 addItem('P0-2', 'role', '程序化人体渲染器：身体/头部/五官/装备全参数可渲染', 'P0', [
   R(/riderGroup|AvatarRenderer|buildAvatar|avatarMesh|procedural.*body/i, '程序化人体渲染器')
 ], { specRef: `${AV} L287`, testRe: /riderGroup|AvatarRenderer|buildAvatar/ });

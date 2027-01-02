@@ -444,15 +444,138 @@ var FOCUS_PART_LABELS = {
   cockpit: "\u5EA7\u8231"
 };
 var ATTRIBUTE_KEYS = ["aero", "lightweight", "stiffness", "handling", "comfort"];
+var HANDLEBARS = [
+  {
+    id: "compact",
+    name: "\u7D27\u51D1\u5F2F\u628A",
+    shape: "compact",
+    width: 400,
+    reach: 75,
+    drop: 125,
+    material: "\u94DD\u5408\u91D1\uFF08\u793A\u610F\uFF09",
+    weight: 275,
+    price: 199,
+    note: "\u5DE5\u7A0B\u793A\u610F\uFF1A\u77ED\u524D\u4F38\u3001\u77ED\u843D\u5DEE\uFF0C\u504F\u8212\u9002\u4E0E\u901A\u52E4\u9A91\u59FF"
+  },
+  {
+    id: "aero",
+    name: "\u6C14\u52A8\u5F2F\u628A",
+    shape: "aero",
+    width: 420,
+    reach: 85,
+    drop: 130,
+    material: "\u78B3\u7EA4\u7EF4\uFF08\u793A\u610F\uFF09",
+    weight: 205,
+    price: 899,
+    note: "\u5DE5\u7A0B\u793A\u610F\uFF1A\u6241\u4E0A\u628A\u622A\u9762\u5E26\u5BFC\u7EBF\u69FD\uFF0C\u504F\u6C14\u52A8\u59FF\u6001"
+  }
+];
+var COMPUTERS = [
+  {
+    id: "basic",
+    name: "\u7801\u8868\u57FA\u7840\u6B3E",
+    screen: "mono",
+    screenSize: 2.4,
+    gnss: "GPS",
+    batteryHours: 20,
+    weight: 65,
+    price: 299,
+    note: "\u5DE5\u7A0B\u793A\u610F\uFF1A\u5355\u8272\u5C4F\uFF0C\u901F\u5EA6/\u91CC\u7A0B/\u8BA1\u65F6\u7B49\u57FA\u7840\u6570\u636E"
+  },
+  {
+    id: "gps-pro",
+    name: "GPS \u4E13\u4E1A\u7801\u8868",
+    screen: "gps-color",
+    screenSize: 3.2,
+    gnss: "GPS + \u5317\u6597 + GLONASS\uFF08\u793A\u610F\uFF09",
+    batteryHours: 35,
+    weight: 88,
+    price: 1299,
+    note: "\u5DE5\u7A0B\u793A\u610F\uFF1A\u5F69\u8272\u5C4F\uFF0C\u5BFC\u822A\u4E0E\u8BAD\u7EC3\u6570\u636E"
+  }
+];
+var MOUNTS = [
+  {
+    id: "out-front",
+    name: "\u524D\u7F6E\u5EF6\u4F38\u7801\u8868\u67B6",
+    style: "out-front",
+    clampDiameter: 31.8,
+    length: 95,
+    material: "\u5DE5\u7A0B\u5851\u6599\uFF08\u793A\u610F\uFF09",
+    weight: 32,
+    price: 69,
+    note: "\u5DE5\u7A0B\u793A\u610F\uFF1A\u7801\u8868\u524D\u4F38\u81F3\u628A\u6A2A\u524D\u65B9\uFF0C\u89C6\u7EBF\u66F4\u5E73"
+  },
+  {
+    id: "stem-mount",
+    name: "\u628A\u7ACB\u76F4\u88C5\u7801\u8868\u67B6",
+    style: "stem-mount",
+    clampDiameter: 31.8,
+    length: 60,
+    material: "\u94DD\u5408\u91D1\uFF08\u793A\u610F\uFF09",
+    weight: 28,
+    price: 99,
+    note: "\u5DE5\u7A0B\u793A\u610F\uFF1A\u628A\u7ACB\u9876\u76D6\u76F4\u88C5\uFF0C\u673A\u8EAB\u66F4\u8D34\u8FD1\u628A\u7ACB"
+  }
+];
+var COCKPIT_ACCESSORY_LABELS = {
+  handlebar: "\u8F66\u628A",
+  computer: "\u7801\u8868",
+  mount: "\u7801\u8868\u67B6"
+};
+var HANDLEBAR_SHAPE_LABELS = {
+  compact: "\u7D27\u51D1\u5F2F\u628A",
+  aero: "\u6C14\u52A8\u5F2F\u628A"
+};
+var COMPUTER_SCREEN_LABELS = {
+  mono: "\u5355\u8272\u5C4F",
+  color: "\u5F69\u8272\u5C4F",
+  "gps-color": "\u5F69\u8272\u5BFC\u822A\u5C4F"
+};
+var MOUNT_STYLE_LABELS = {
+  "out-front": "\u524D\u7F6E\u5EF6\u4F38",
+  "stem-mount": "\u628A\u7ACB\u76F4\u88C5"
+};
+function findHandlebar(id) {
+  if (!id)
+    return void 0;
+  return HANDLEBARS.find((item) => item.id === id);
+}
+function findComputer(id) {
+  if (!id)
+    return void 0;
+  return COMPUTERS.find((item) => item.id === id);
+}
+function findMount(id) {
+  if (!id)
+    return void 0;
+  return MOUNTS.find((item) => item.id === id);
+}
+function isKnownAccessoryId(kind, id) {
+  if (!id)
+    return false;
+  if (kind === "handlebar")
+    return HANDLEBARS.some((item) => item.id === id);
+  if (kind === "computer")
+    return COMPUTERS.some((item) => item.id === id);
+  return MOUNTS.some((item) => item.id === id);
+}
 export {
   ATTRIBUTE_KEYS,
   ATTRIBUTE_LABELS,
   AXLE_LABELS,
+  COCKPIT_ACCESSORY_LABELS,
+  COMPUTERS,
+  COMPUTER_SCREEN_LABELS,
   DEFAULT_BUILD,
   DEFAULT_PAINT,
   FOCUS_PART_LABELS,
   FRAMES,
   GROUPSETS,
+  HANDLEBARS,
+  HANDLEBAR_SHAPE_LABELS,
+  MOUNTS,
+  MOUNT_STYLE_LABELS,
   PAINT_COLORS,
   PAINT_FINISH_LABELS,
   PAINT_MATERIAL_LABELS,
@@ -460,5 +583,9 @@ export {
   PAINT_ZONE_LABELS,
   SPLIT_MODE_LABELS,
   VIEW_MODE_LABELS,
-  WHEELSETS
+  WHEELSETS,
+  findComputer,
+  findHandlebar,
+  findMount,
+  isKnownAccessoryId
 };

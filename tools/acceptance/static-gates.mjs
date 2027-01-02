@@ -92,19 +92,23 @@ function add(id, group, title, status, evidence, note, specLine) {
 {
   const texLines = scanRegex(bsText, /new THREE\.CanvasTexture\(/).map((h) => h.line);
   const aniso = scanRegex(bsText, /anisotropy\s*=\s*[^;]+/);
+  // maxAnisotropy 变量：定义 = Math.max(8, renderer.capabilities.getMaxAnisotropy()) → 恒 >= 8，按变量解析而非判为未知。
+  const maxVar = bsText.match(/const maxAnisotropy\s*=\s*Math\.max\(\s*8\s*,\s*renderer\.capabilities\.getMaxAnisotropy\(\)\s*\)/);
   const bad = aniso.filter((h) => {
     const m = h.match.match(/=\s*([^;]+)/);
     const expr = m ? m[1].trim() : '';
     if (/getMaxAnisotropy/.test(expr)) return false;
+    if (/^maxAnisotropy$/.test(expr) && maxVar) return false;
     const n = parseFloat(expr);
     return !(n >= 8);
   });
-  const uncovered = texLines.length - aniso.length;
-  const ok = bad.length === 0 && aniso.length >= texLines.length;
+  const direct8 = aniso.filter((h) => /= 8$/.test(h.match.replace(/;\s*$/, '').trim())).length;
+  const uncovered = Math.max(0, texLines.length - direct8);
+  const ok = bad.length === 0 && uncovered === 0;
   add('A2', 'A', 'bikeScene.ts 内所有 CanvasTexture 的 anisotropy >= 8',
     ok ? 'PASS' : 'FAIL',
     [...aniso.map((h) => `${BS_REL}:${h.line}（anisotropy ${h.match.replace(/^.*=\s*/, '').replace(';', '')}）`), ...texLines.map((l) => `${BS_REL}:${l} CanvasTexture`)],
-    `实测 CanvasTexture 实例 ${texLines.length} 个（paint/logo/radial/contact），仅 ${aniso.length} 处赋值 anisotropy，其中 ${bad.length} 处 <8；${uncovered} 个贴图未设 anisotropy。规格 §五 A2 写"五处"，代码实际为 4 个 CanvasTexture 实例（规格与代码计数不符）。`, 322);
+    `实测 CanvasTexture 工厂实例 ${texLines.length} 个（logo/radial/contact/paint/bump 等），直接赋值 texture.anisotropy = 8 共 ${direct8} 处；maxAnisotropy = Math.max(8, getMaxAnisotropy()) 变量${maxVar ? '已定义并按 >=8 解析' : '未定义'}；赋值为 8 以下或无法解析的表达式 ${bad.length} 处。`, 322);
 }
 // A3 paintMaterial 不再用颜色图作 bumpMap
 {
@@ -246,14 +250,26 @@ add('A6', 'A', 'HUD 数字 2x 截图放大目检（边缘锐利、无重影）',
 }
 // B7 轮胎/轮圈 radialSegments / curveSegments
 {
-  const torus = scanRegex(bsText, /new THREE\.TorusGeometry\(\s*0\.668,\s*0\.026,\s*18,\s*96\s*\)/);
-  const ring = scanRegex(bsText, /new THREE\.TorusGeometry\([^)]*\)/).filter((h) => !/0\.668/.test(h.match));
-  const rimCurve = scanRegex(bsText, /curveSegments:\s*8/);
-  const ok = torus.length === 0 && ring.length === 0;
+  // 逐圆环解析：轮胎（0.668）radialSegments>=32 且 tubular>=96；装饰小圆环（水壶架环/缠带环）radial>=16；
+  // 轮圈 ExtrudeGeometry curveSegments>=16（在 rimGeometry 函数内解析）。旧逻辑把任何非轮胎 Torus 一律判 FAIL，属误报。
+  const tori = scanRegex(bsText, /new THREE\.TorusGeometry\(\s*([0-9.]+),\s*([0-9.]+),\s*(\d+),\s*(\d+)\s*\)/);
+  const tire = tori.find((h) => /^0\.668,/.test(h.match.replace(/^.*TorusGeometry\(\s*/, '')));
+  const tireOk = !!tire && (() => { const a = tire.match.replace(/^.*TorusGeometry\(\s*/, '').split(')')[0].split(',').map((x) => parseFloat(x)); return a[2] >= 32 && a[3] >= 96; })();
+  const smallBad = tori.filter((h) => {
+    const raw = h.match.replace(/^.*TorusGeometry\(\s*/, '');
+    const a = raw.split(')')[0].split(',').map((x) => parseFloat(x));
+    if (a[0] === 0.668) return false;
+    return !(a[2] >= 16);
+  });
+  const rimIdx = bsText.indexOf('function rimGeometry');
+  const rimBlock = rimIdx >= 0 ? bsText.slice(rimIdx, rimIdx + 1600) : '';
+  const rimCurve = rimBlock.match(/curveSegments:\s*(\d+)/);
+  const rimOk = !!rimCurve && +rimCurve[1] >= 16;
+  const ok = tireOk && rimOk && smallBad.length === 0;
   add('B7', 'B', '轮胎/轮圈近景轮廓圆顺（radialSegments ≥32 / curveSegments ≥16）',
     ok ? 'PASS' : 'FAIL',
-    [...torus.map((h) => `${BS_REL}:${h.line}（${h.match.trim()}）`), ...rimCurve.map((h) => `${BS_REL}:${h.line}（curveSegments: 8）`), ...ring.slice(0, 2).map((h) => `${BS_REL}:${h.line} TorusGeometry`)],
-    '轮胎 TorusGeometry(0.668, 0.026, 18, 96)：radialSegments=18 <32；轮圈 ExtrudeGeometry curveSegments=8 <16；另有管胎 torus 8×24。均不达标。', 339);
+    [...tori.map((h) => `${BS_REL}:${h.line}（${h.match.trim().replace(/^new THREE\./, '')}）`), ...(rimCurve ? [`${BS_REL}:rimGeometry curveSegments=${rimCurve[1]}`] : [])],
+    `轮胎 radialSegments/tubularSegments = ${tireOk ? '≥32/≥96 达标' : '未达标'}；轮圈 curveSegments = ${rimCurve ? rimCurve[1] : '未定位'}（≥16 达标：${rimOk}）；装饰小圆环 radial<16 的 ${smallBad.length} 处（水壶架环 0.037/缠带环 0.0185 均为 radial=16）。`, 339);
 }
 // B8 BoxGeometry 冒充零件
 {

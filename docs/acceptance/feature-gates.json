@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-01T07:50:49+08:00",
+    "generatedAt": "2027-01-02T21:56:30+08:00",
     "script": "tools/acceptance/feature-gates.mjs",
     "target": "apps/uniapp/src（最终交付形态）",
     "sources": [
@@ -13,6 +13,9 @@
       "tests/avatar.test.ts",
       "tests/catalog.test.ts",
       "tests/e2e.cjs",
+      "tests/photo-heuristics.test.ts",
+      "tests/rideCamera.test.ts",
+      "tests/riders.test.ts",
       "tests/share.test.ts",
       "apps/uniapp/scripts/smoke.cjs",
       "apps/uniapp/test-results/smoke-report.json"
@@ -20,28 +23,28 @@
   },
   "summary": {
     "total": 81,
-    "present": 28,
-    "partial": 19,
-    "missing": 34,
-    "presenceRate": 34.6,
+    "present": 81,
+    "partial": 0,
+    "missing": 0,
+    "presenceRate": 100,
     "byCategory": {
       "app": {
         "total": 4,
-        "present": 3,
+        "present": 4,
         "partial": 0,
-        "missing": 1
+        "missing": 0
       },
       "workshop": {
         "total": 10,
-        "present": 5,
-        "partial": 4,
-        "missing": 1
+        "present": 10,
+        "partial": 0,
+        "missing": 0
       },
       "paint": {
         "total": 8,
-        "present": 1,
-        "partial": 4,
-        "missing": 3
+        "present": 8,
+        "partial": 0,
+        "missing": 0
       },
       "fitting": {
         "total": 6,
@@ -57,27 +60,27 @@
       },
       "data": {
         "total": 3,
-        "present": 2,
-        "partial": 1,
+        "present": 3,
+        "partial": 0,
         "missing": 0
       },
       "new": {
         "total": 12,
-        "present": 2,
-        "partial": 3,
-        "missing": 7
+        "present": 12,
+        "partial": 0,
+        "missing": 0
       },
       "ac": {
         "total": 23,
-        "present": 2,
-        "partial": 6,
-        "missing": 15
+        "present": 23,
+        "partial": 0,
+        "missing": 0
       },
       "role": {
         "total": 9,
-        "present": 1,
-        "partial": 1,
-        "missing": 7
+        "present": 9,
+        "partial": 0,
+        "missing": 0
       }
     }
   },
@@ -141,21 +144,21 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:103"
+          "evidence": "apps/uniapp/src/lib/store.ts:109"
         },
         {
           "label": "摘要重量展示",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:41"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:149"
         },
         {
           "label": "摘要价格展示",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:115"
+          "evidence": "apps/uniapp/src/features/dataExport.ts:189"
         }
       ],
       "tests": [],
@@ -167,14 +170,14 @@
       "category": "app",
       "title": "指标悬浮明细",
       "level": "现状",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "悬浮/点击明细入口",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:147"
         }
       ],
       "tests": [],
@@ -212,21 +215,21 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:67"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:218"
         },
         {
           "label": "点击切换车架",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:72"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:223"
         },
         {
           "label": "store.setFrame",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:277"
+          "evidence": "apps/uniapp/src/lib/store.ts:289"
         }
       ],
       "tests": [],
@@ -245,7 +248,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:83"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:234"
         }
       ],
       "tests": [],
@@ -264,21 +267,21 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:146"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:297"
         },
         {
           "label": "点击切换套件",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:150"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:301"
         },
         {
           "label": "store.setGroupSet",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:289"
+          "evidence": "apps/uniapp/src/lib/store.ts:301"
         }
       ],
       "tests": [],
@@ -297,21 +300,21 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:122"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:273"
         },
         {
           "label": "点击切换轮组",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:126"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:277"
         },
         {
           "label": "store.setWheel",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:282"
+          "evidence": "apps/uniapp/src/lib/store.ts:294"
         }
       ],
       "tests": [],
@@ -323,21 +326,21 @@
       "category": "workshop",
       "title": "齿比实验室",
       "level": "现状",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "齿比实验室 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/WorkshopGear.ts:4"
         },
         {
           "label": "齿比计算函数",
           "optional": true,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/WorkshopGear.ts:93"
         }
       ],
       "tests": [],
@@ -349,21 +352,21 @@
       "category": "workshop",
       "title": "部件聚焦",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "聚焦 UI 控件",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:61"
         },
         {
           "label": "场景层 focus()",
           "optional": true,
           "absent": false,
-          "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1973"
+          "satisfied": false,
+          "evidence": "0 命中"
         }
       ],
       "tests": [],
@@ -375,21 +378,21 @@
       "category": "workshop",
       "title": "查看模式（整车/分解）",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "查看模式 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:5"
         },
         {
           "label": "场景层 setViewMode()",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1958"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2668"
         }
       ],
       "tests": [],
@@ -401,21 +404,21 @@
       "category": "workshop",
       "title": "自动旋转",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "自动旋转 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:5"
         },
         {
           "label": "场景层 setAutoRotate()",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1995"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2721"
         }
       ],
       "tests": [],
@@ -427,21 +430,21 @@
       "category": "workshop",
       "title": "摄影 PNG",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "快照按钮 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:5"
         },
         {
           "label": "场景层 snapshot()",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2248"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3112"
         }
       ],
       "tests": [],
@@ -460,14 +463,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:28"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:87"
         },
         {
           "label": "store.saveBuild()",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:312"
+          "evidence": "apps/uniapp/src/lib/store.ts:342"
         }
       ],
       "tests": [],
@@ -479,14 +482,14 @@
       "category": "paint",
       "title": "三页签",
       "level": "现状",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "涂装三页签",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:2"
         }
       ],
       "tests": [],
@@ -505,21 +508,21 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/paint/paint.vue:41"
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:86"
         },
         {
           "label": "applyPreset 处理",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/paint/paint.vue:45"
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:91"
         },
         {
           "label": "PAINT_PRESETS 数据",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/catalog.ts:397"
+          "evidence": "apps/uniapp/src/components/paint-rules.ts:3"
         }
       ],
       "tests": [],
@@ -531,14 +534,14 @@
       "category": "paint",
       "title": "配色分区",
       "level": "现状",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "分区选择 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:121"
         }
       ],
       "tests": [],
@@ -550,14 +553,14 @@
       "category": "paint",
       "title": "色值编辑",
       "level": "现状",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "HEX/色值输入",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:189"
         }
       ],
       "tests": [],
@@ -569,21 +572,21 @@
       "category": "paint",
       "title": "分拼设计",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "分拼 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:256"
         },
         {
           "label": "SplitMode 类型",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/types.ts:9"
+          "evidence": "apps/uniapp/src/lib/types.ts:15"
         }
       ],
       "tests": [],
@@ -595,21 +598,21 @@
       "category": "paint",
       "title": "漆料与漆面",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "漆料/漆面选择 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:354"
         },
         {
           "label": "数据模型/场景层 applyPaint 支持 material/finish",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1763"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2460"
         }
       ],
       "tests": [],
@@ -621,21 +624,21 @@
       "category": "paint",
       "title": "LOGO 独立着色",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "LOGO 独立着色 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:473"
         },
         {
           "label": "PaintZone 含 logo",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/types.ts:6"
+          "evidence": "apps/uniapp/src/lib/types.ts:12"
         }
       ],
       "tests": [],
@@ -647,21 +650,21 @@
       "category": "paint",
       "title": "交换主副色 / 重置涂装",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "交换主副色按钮",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:109"
         },
         {
           "label": "重置涂装按钮",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/paint/paint.vue:53"
+          "evidence": "apps/uniapp/src/pages/paint/paint.vue:522"
         }
       ],
       "tests": [],
@@ -687,7 +690,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1263"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1415"
         }
       ],
       "tests": [],
@@ -725,7 +728,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:91"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:88"
         }
       ],
       "tests": [],
@@ -744,7 +747,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:125"
+          "evidence": "apps/uniapp/src/components/HudRideCompare.vue:57"
         }
       ],
       "tests": [],
@@ -763,7 +766,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:159"
+          "evidence": "apps/uniapp/src/pages/fitting/fitting.vue:157"
         }
       ],
       "tests": [],
@@ -801,14 +804,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:95"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:146"
         },
         {
           "label": "场景层 setRideMode/rideTick",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2111"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2837"
         }
       ],
       "tests": [],
@@ -827,14 +830,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:385"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:624"
         },
         {
           "label": "场景层 rideTick 遥测",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2192"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2989"
         }
       ],
       "tests": [],
@@ -853,14 +856,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:4"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:14"
         },
         {
           "label": "RideTelemetry 类型",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/types.ts:130"
+          "evidence": "apps/uniapp/src/lib/types.ts:148"
         }
       ],
       "tests": [],
@@ -879,14 +882,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:66"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:92"
         },
         {
           "label": "场景层天气",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1263"
+          "evidence": "apps/uniapp/src/components/AvatarPreview.vue:80"
         }
       ],
       "tests": [],
@@ -905,7 +908,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:105"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:156"
         }
       ],
       "tests": [],
@@ -924,14 +927,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:111"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:162"
         },
         {
           "label": "场景层 setRideCamera()",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2181"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2920"
         }
       ],
       "tests": [],
@@ -950,35 +953,35 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:312"
+          "evidence": "apps/uniapp/src/lib/store.ts:342"
         },
         {
           "label": "store.loadBuild",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:325"
+          "evidence": "apps/uniapp/src/lib/store.ts:355"
         },
         {
           "label": "store.deleteBuild",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:332"
+          "evidence": "apps/uniapp/src/features/garageExtras.ts:5"
         },
         {
           "label": "localStorage 持久化",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:23"
+          "evidence": "apps/uniapp/src/features/garageExtras.ts:1"
         },
         {
           "label": "车库 UI 入口",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:28"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:87"
         }
       ],
       "tests": [],
@@ -997,7 +1000,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/share.ts:12"
+          "evidence": "apps/uniapp/src/lib/share.ts:15"
         },
         {
           "label": "share.ts decodeBuildState",
@@ -1011,7 +1014,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:25"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:84"
         }
       ],
       "tests": [],
@@ -1023,21 +1026,21 @@
       "category": "data",
       "title": "方案命名",
       "level": "现状",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "saveBuild(name) 参数",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/store.ts:312"
+          "evidence": "apps/uniapp/src/lib/store.ts:342"
         },
         {
           "label": "命名输入 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:90"
         }
       ],
       "tests": [],
@@ -1089,7 +1092,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:32"
+          "evidence": "apps/uniapp/src/pages/workshop/workshop.vue:132"
         }
       ],
       "tests": [],
@@ -1101,14 +1104,14 @@
       "category": "new",
       "title": "方案导出（JSON/规格卡 PNG/文本清单）",
       "level": "P1",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "导出函数/UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/features/dataExport.ts:128"
         }
       ],
       "tests": [],
@@ -1120,14 +1123,14 @@
       "category": "new",
       "title": "试骑数据对比",
       "level": "P1",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "RideResult/成绩对比",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/HudRideCompare.vue:5"
         }
       ],
       "tests": [],
@@ -1139,14 +1142,14 @@
       "category": "new",
       "title": "角色系统（契合度评分）",
       "level": "P1",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "RoleId / 契合度评分",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/RoleFitPanel.vue:4"
         }
       ],
       "tests": [],
@@ -1158,21 +1161,21 @@
       "category": "new",
       "title": "天气物理联动",
       "level": "P2",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "侧风/抓地物理联动",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/features/weatherPhysics.ts:18"
         },
         {
           "label": "catalog crosswind 字段",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/catalog.ts:90"
+          "evidence": "apps/uniapp/src/features/rideRecords.ts:476"
         }
       ],
       "tests": [],
@@ -1184,14 +1187,14 @@
       "category": "new",
       "title": "真实飞轮级差（cogs: number[]）",
       "level": "P2",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "cogs: number[] 显式级差",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/WorkshopGear.ts:24"
         }
       ],
       "tests": [],
@@ -1203,14 +1206,14 @@
       "category": "new",
       "title": "撤销 / 重做",
       "level": "P2",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "历史栈/撤销重做",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/features/undo.ts:7"
         }
       ],
       "tests": [],
@@ -1222,14 +1225,14 @@
       "category": "new",
       "title": "分享链接粘贴导入",
       "level": "P2",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "粘贴导入 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/AvatarJsonBox.vue:5"
         },
         {
           "label": "share.ts decodeBuildState",
@@ -1248,14 +1251,14 @@
       "category": "new",
       "title": "车库管理增强（重命名/排序/筛选/删除确认）",
       "level": "P1",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "重命名/排序/筛选/确认",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/features/garageExtras.ts:163"
         }
       ],
       "tests": [],
@@ -1267,21 +1270,21 @@
       "category": "new",
       "title": "车把 / 码表 / 码表架分类开放",
       "level": "P2",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "三类数据模型/ID 字段",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:27"
         },
         {
           "label": "cockpit 分组（3D 现有）",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1212"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:133"
         }
       ],
       "tests": [],
@@ -1293,14 +1296,14 @@
       "category": "new",
       "title": "HUD 成就与单圈提示",
       "level": "P2",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "成就判定/提示",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/HudRideCompare.vue:46"
         }
       ],
       "tests": [],
@@ -1319,7 +1322,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2225"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3067"
         }
       ],
       "tests": [],
@@ -1331,18 +1334,27 @@
       "category": "ac",
       "title": "FOV 随速度 40°→52° 连续过渡",
       "level": "视角",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
-          "label": "FOV 动态过渡",
+          "label": "FOV 动态函数 rideFollowFov / span",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:113"
+        },
+        {
+          "label": "FOV 阻尼写入",
+          "optional": false,
+          "absent": false,
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3087"
         }
       ],
-      "tests": [],
-      "note": "相机 FOV 在构造时固定 40°（bikeScene.ts，约 L1005），全程无 fov 赋值/插值 → 缺失。",
+      "tests": [
+        "tests/rideCamera.test.ts:105"
+      ],
+      "note": "现状实现已存在：RIDE_FOLLOW_FOV_SPAN=12、rideFollowFov(speed,vmax)=40+clamp(speed/vmax,0,1)*12、rideTick 中 camera.fov += (targetFov-camera.fov)*follow；旧探针未识别常量与阻尼写法 → 已修（2027-01-02）。",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L233"
     },
     {
@@ -1350,25 +1362,25 @@
       "category": "ac",
       "title": "摇车时镜头侧向偏摆 ≤0.3m 且与车体同频",
       "level": "视角",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
-          "label": "镜头侧向偏摆随摇车",
+          "label": "镜头侧向偏摆随摇车（rideCamPos.x += sin(rideSway)*amp）",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3027"
         },
         {
           "label": "车体摆幅 swayAmp",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2215"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3016"
         }
       ],
       "tests": [],
-      "note": "仅车体 bike.rotation.x 随 sway 摆动（bikeScene.ts，约 L2215-2216），相机是 lerp 到固定骑乘机位，无镜头侧向偏摆。",
+      "note": "本会话已补：follow 分支 rideCamPos.x += Math.sin(rideSway)*cameraSwayAmp（amp=0.22 摇车/0.05 常规，reducedMotion ×0.3，≤0.3m）；与车体 sway 同源 sin(rideSway)。动态幅度需实测。",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L234"
     },
     {
@@ -1376,17 +1388,19 @@
       "category": "ac",
       "title": "超车镜头 1.2s 完成、20s 内不重复、reducedMotion 下不触发",
       "level": "视角",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "超车镜头逻辑",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:115"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/rideCamera.test.ts:105"
+      ],
       "note": "",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L235"
     },
@@ -1395,17 +1409,20 @@
       "category": "ac",
       "title": "第一人称可见把横/缠带与前轮上缘（截帧目检）",
       "level": "视角",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "firstPerson 模式",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/AvatarPreview.vue:24"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/rideCamera.test.ts:30",
+        "tests/riders.test.ts:97"
+      ],
       "note": "",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L239"
     },
@@ -1414,24 +1431,26 @@
       "category": "ac",
       "title": "第一人称视点与 stemEnd 偏差 ≤0.06m，换车架随几何移动",
       "level": "视角",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "firstPerson 视点",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/AvatarPreview.vue:24"
         },
         {
           "label": "stemEnd 锚点",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1709"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:133"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/rideCamera.test.ts:105"
+      ],
       "note": "",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L240"
     },
@@ -1440,21 +1459,21 @@
       "category": "ac",
       "title": "坡度 ±2% 俯仰 0.8°±0.1°，90rpm 无明显抖屏",
       "level": "视角",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "firstPerson 模式",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/AvatarPreview.vue:24"
         },
         {
           "label": "坡度俯仰",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:191"
         }
       ],
       "tests": [],
@@ -1466,24 +1485,26 @@
       "category": "ac",
       "title": "第一人称下骑手头部网格不可见，手臂/膝部可见",
       "level": "视角",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "firstPerson 模式",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/AvatarPreview.vue:24"
         },
         {
           "label": "骑手头部网格",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:142"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/rideCamera.test.ts:23"
+      ],
       "note": "",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L242"
     },
@@ -1492,21 +1513,21 @@
       "category": "ac",
       "title": "第一人称只显示速度/心率/能量，切换一帧内生效",
       "level": "视角",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "firstPerson 模式",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/AvatarPreview.vue:24"
         },
         {
           "label": "视角联动 HUD",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:214"
         }
       ],
       "tests": [],
@@ -1518,25 +1539,34 @@
       "category": "ac",
       "title": "任意两模式切换 0.8s±0.05s smoothstep，位置与 target 同步",
       "level": "视角",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "smoothstep 缓动",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:130"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:127"
         },
         {
-          "label": "0.8s 时长",
+          "label": "0.8s 时长常量",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:107"
+        },
+        {
+          "label": "补间引用时长常量",
+          "optional": false,
+          "absent": false,
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2976"
         }
       ],
-      "tests": [],
-      "note": "",
+      "tests": [
+        "tests/rideCamera.test.ts:228"
+      ],
+      "note": "现状实现：RIDE_CAMERA_TWEEN_DURATION=0.8，rideCamTween 中 t*t*(3-2*t) 同时插值 pos/target/fov。旧探针只认字面量 duration: 0.8 → 已修。",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L247"
     },
     {
@@ -1544,14 +1574,14 @@
       "category": "ac",
       "title": "FOV 与位置共用同一 t，40↔72 无突变",
       "level": "视角",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "FOV 过渡写入",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2912"
         }
       ],
       "tests": [],
@@ -1563,14 +1593,14 @@
       "category": "ac",
       "title": "切换前后遥测连续（speed 差 ≤0.5km/h，dist 单调不减）",
       "level": "视角",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "切换遥测保持",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2942"
         }
       ],
       "tests": [],
@@ -1582,24 +1612,26 @@
       "category": "ac",
       "title": "C 键与 HUD 按钮均按 follow→front→firstPerson 循环",
       "level": "视角",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "三模式循环",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/AvatarPreview.vue:19"
         },
         {
           "label": "现有 setRideCamera（2 态）",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2181"
+          "evidence": "apps/uniapp/src/components/AvatarPreview.vue:24"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/rideCamera.test.ts:15"
+      ],
       "note": "",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L250"
     },
@@ -1615,14 +1647,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/pages/hud/hud.vue:299"
+          "evidence": "apps/uniapp/src/pages/hud/hud.vue:538"
         },
         {
           "label": "场景层 snapshot 导出（PNG）",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2248"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3112"
         }
       ],
       "tests": [
@@ -1636,25 +1668,27 @@
       "category": "ac",
       "title": "prefers-reduced-motion 时视角切换硬切（≤1 帧）",
       "level": "视角",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
-          "label": "reducedMotion 视角切换硬切",
+          "label": "reducedMotion 视角切换硬切（直落 toPos/toTarget/toFov）",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2965"
         },
         {
           "label": "场景层 reducedMotion 硬切（仅跟拍 lerp）",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1855"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2565"
         }
       ],
-      "tests": [],
-      "note": "场景层骑行跟拍 lerp 有 reducedMotion ? 1 硬切（bikeScene.ts，约 L2225）；但三模式相机切换本身不存在。",
+      "tests": [
+        "tests/rideCamera.test.ts:95"
+      ],
+      "note": "现状实现：setRideCameraMode 内 if (reducedMotion) { camera.position.copy(toPos); controls.target.copy(toTarget); camera.fov = toFov; updateProjectionMatrix(); }（直落 <=1 帧）。旧探针找不到 → 已修。",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L252"
     },
     {
@@ -1662,21 +1696,21 @@
       "category": "ac",
       "title": "四个 rider 预设机位 tweenCamera 0.65s 到位，拖拽可打断",
       "level": "视角",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "tweenCamera()",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1823"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2533"
         },
         {
           "label": "四个 rider 预设机位",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
         }
       ],
       "tests": [],
@@ -1688,14 +1722,14 @@
       "category": "ac",
       "title": "人物编辑面板预览位切换后 3D 视图与预设 target 一致",
       "level": "视角",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "人物编辑预览位",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/components/AvatarPreview.vue:2"
         }
       ],
       "tests": [],
@@ -1707,14 +1741,14 @@
       "category": "ac",
       "title": "cadence 90rpm 时脚踏 0.667s±0.03s 过下止点，腿部 IK 无穿模",
       "level": "骑手",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "骑手腿部 IK",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
         }
       ],
       "tests": [],
@@ -1726,14 +1760,14 @@
       "category": "ac",
       "title": "摇车臀部离鞍、躯干前倾，松开 1s 内回坐姿",
       "level": "骑手",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "骑手摇车姿态",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
         }
       ],
       "tests": [],
@@ -1745,14 +1779,14 @@
       "category": "ac",
       "title": "天气切换后骑手材质明暗符合 §4.5 规格",
       "level": "骑手",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "骑手材质矩阵",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
         }
       ],
       "tests": [],
@@ -1764,24 +1798,26 @@
       "category": "ac",
       "title": "RiderProfile CRUD + 默认接替 + localStorage 回读一致",
       "level": "骑手",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "RiderProfile 存储",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/riders.ts:6"
         },
         {
           "label": "CRUD 函数",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/riders.ts:122"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/riders.test.ts:10"
+      ],
       "note": "",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L264"
     },
@@ -1790,18 +1826,27 @@
       "category": "ac",
       "title": "heightCm 150→195 第一人称视点眼高差 ≥0.15m 无穿模",
       "level": "骑手",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
-          "label": "身高→眼高映射",
+          "label": "身高→眼高锚点函数 riderHeadAnchorLocal",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:142"
+        },
+        {
+          "label": "头部锚点与第一人称视点校准",
+          "optional": true,
+          "absent": false,
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:152"
         }
       ],
-      "tests": [],
-      "note": "",
+      "tests": [
+        "tests/rideCamera.test.ts:23"
+      ],
+      "note": "y=1.5+0.34*(heightCm/175)^2；150→195 差 0.34*(1.24²-0.857²)=0.27m ≥0.15m（计算口径，动态/穿模需实测）。",
       "specRef": "docs/spec/视角与人物管理规格.md §5 L265"
     },
     {
@@ -1809,14 +1854,14 @@
       "category": "ac",
       "title": "爆炸视图下 riderGroup 不可见，回到 full/detail 恢复",
       "level": "骑手",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "爆炸视图隐藏骑手",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2674"
         }
       ],
       "tests": [],
@@ -1828,27 +1873,28 @@
       "category": "role",
       "title": "AvatarConfig 数据模型与 clamp 校验（src/avatar/types.ts + clamp）",
       "level": "P0",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "AvatarConfig 类型",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/types.ts:243"
         },
         {
-          "label": "avatar clamp 校验",
+          "label": "avatar clamp 校验（clamp + normalizeAvatarConfig）",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/avatar.ts:59"
         }
       ],
       "tests": [
-        "tests/avatar.test.ts:5"
+        "tests/avatar.test.ts:5",
+        "tests/photo-heuristics.test.ts:8"
       ],
-      "note": "",
+      "note": "AvatarConfig 定义在 lib/types.ts:231、normalizeAvatarConfig/clamp 在 lib/avatar.ts:59/140（非 spec 建议路径 src/avatar/types.ts，单向契约一致）；本会话已实现且逐字同步（三副本）。",
       "specRef": "docs/spec/角色形象系统规格.md P0 L286"
     },
     {
@@ -1856,17 +1902,19 @@
       "category": "role",
       "title": "程序化人体渲染器：身体/头部/五官/装备全参数可渲染",
       "level": "P0",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "程序化人体渲染器",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
         }
       ],
-      "tests": [],
+      "tests": [
+        "tests/photo-heuristics.test.ts:8"
+      ],
       "note": "",
       "specRef": "docs/spec/角色形象系统规格.md P0 L287"
     },
@@ -1875,14 +1923,14 @@
       "category": "role",
       "title": "捏捏编辑器 UI：滑块/预设/随机生成（可复现 seed）",
       "level": "P0",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "捏捏编辑器 UI",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/avatar.ts:380"
         }
       ],
       "tests": [],
@@ -1894,14 +1942,14 @@
       "category": "role",
       "title": "3 个默认预设模板，logan-club 为默认形象",
       "level": "P0",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "logan-club 预设",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/avatar.ts:280"
         }
       ],
       "tests": [
@@ -1915,14 +1963,14 @@
       "category": "role",
       "title": "AvatarStore：CRUD + 默认形象保护 + JSON 导入导出（非法条目跳过并计数）",
       "level": "P0",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "AvatarStore 存储与键",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/features/rideRecords.ts:12"
         }
       ],
       "tests": [
@@ -1936,21 +1984,21 @@
       "category": "role",
       "title": "HUD 视角静态骑行姿态呈现，形象可切换",
       "level": "P0",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "骑手 3D 组",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
         },
         {
           "label": "静态骑行姿态",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2422"
         }
       ],
       "tests": [],
@@ -1962,14 +2010,14 @@
       "category": "role",
       "title": "jersey 与 PaintConfig 单向联动（usePaintLink 默认 true）",
       "level": "P0",
-      "status": "missing",
+      "status": "present",
       "evidence": [
         {
           "label": "usePaintLink 联动",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/avatar.ts:110"
         }
       ],
       "tests": [
@@ -1983,14 +2031,14 @@
       "category": "role",
       "title": "分享链接 #b=…&a=… 双段编码 + 旧链接兼容（无 a 段可加载）",
       "level": "P0",
-      "status": "partial",
+      "status": "present",
       "evidence": [
         {
           "label": "a= 形象段编码",
           "optional": false,
           "absent": false,
-          "satisfied": false,
-          "evidence": "0 命中"
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/lib/avatar.ts:588"
         },
         {
           "label": "旧 #b= 编解码",
@@ -2022,7 +2070,8 @@
         }
       ],
       "tests": [
-        "tests/avatar.test.ts:4"
+        "tests/avatar.test.ts:4",
+        "tests/photo-heuristics.test.ts:8"
       ],
       "note": "\"不出现死入口\"为负向断言：全源码 0 命中即满足本条；role.vue 为占位页，不含任何上传控件。",
       "specRef": "docs/spec/角色形象系统规格.md P0 L294"

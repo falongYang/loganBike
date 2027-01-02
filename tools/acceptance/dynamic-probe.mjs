@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('/Users/loganyang/teleagent/work/loganBike/node_modules/playwright');
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:5179';
-const OUT = path.resolve('docs/acceptance/screens/round1');
+const OUT = path.resolve(process.env.OUT_DIR || 'docs/acceptance/screens/round1');
 fs.mkdirSync(OUT, { recursive: true });
 
 const errors = [];
@@ -156,6 +156,58 @@ await step('workshop compat', async () => {
   const err = page.locator('[data-testid="compat-save-error"]');
   console.log('compat-save-error count =', await err.count(), '|', (await err.first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200));
   await snap('10-workshop-compat-blocked');
+});
+
+
+await step('role fit', async () => {
+  await clickTab('装车工坊');
+  await page.waitForTimeout(1200);
+  const chip = page.locator('[data-testid="role-chip-climber"]');
+  console.log('role chip count =', await chip.count());
+  if (await chip.count()) {
+    const beforeWeight = (await page.locator('[data-testid="summary-weight"]').first().innerText().catch(() => '')).trim();
+    await chip.click({ timeout: 4000 });
+    await page.waitForTimeout(600);
+    const score1 = (await page.locator('[data-testid="role-fit-score"]').first().innerText().catch(() => '')).trim();
+    const weights = (await page.locator('[data-testid="role-weights"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 140);
+    const hl = await page.locator('[data-testid^="role-highlight-"]').count();
+    console.log('role-fit score =', score1, '| weights =', weights, '| highlights =', hl);
+    await snap('11-rolefit-climber');
+    await page.locator('[data-testid="role-chip-sprinter"]').first().click({ timeout: 4000 });
+    await page.waitForTimeout(500);
+    const score2 = (await page.locator('[data-testid="role-fit-score"]').first().innerText().catch(() => '')).trim();
+    console.log('role-fit sprinter score =', score2);
+    await snap('11b-rolefit-sprinter');
+    const save = page.locator('[data-testid="garage-save"]').first();
+    await save.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await save.click({ timeout: 4000 }).catch(async () => { await save.evaluate((el) => el.click()); });
+    await page.waitForTimeout(800);
+    const afterWeight = (await page.locator('[data-testid="summary-weight"]').first().innerText().catch(() => '')).trim();
+    const garageRole = page.locator('[data-testid="garage-role"]').first();
+    console.log('role save: weight before/after =', beforeWeight, '/', afterWeight, '| garage-role =', (await garageRole.innerText().catch(() => '')).trim());
+    await snap('11c-rolefit-saved');
+  }
+});
+
+await step('cockpit categories', async () => {
+  await clickTab('赛道内改装');
+  await page.waitForTimeout(1200);
+  for (const cat of ['handlebar', 'computer', 'mount']) {
+    const tab = page.locator(`[data-testid="fit-category-${cat}"]`);
+    if (!(await tab.count())) { console.log('cockpit: missing category tab', cat); continue; }
+    await tab.click({ timeout: 4000 });
+    await page.waitForTimeout(600);
+    const items = page.locator(`[data-testid="fit-item-${cat}"]`);
+    const n = await items.count();
+    const names = [];
+    for (let i = 0; i < n; i++) names.push((await items.nth(i).innerText()).replace(/\s+/g, ' ').slice(0, 40));
+    console.log(`cockpit ${cat}: items =`, n, '|', names.join(' || '));
+    const pick = n >= 2 ? items.nth(1) : items.first();
+    if (n) { await pick.click({ timeout: 4000 }); await page.waitForTimeout(500); }
+    await snap(`12-cockpit-${cat}`);
+  }
+  const cfg = (await page.locator('[data-testid="fitting-config"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+  console.log('cockpit config after picks =', cfg);
 });
 
 console.log('\n===== errors =====');
