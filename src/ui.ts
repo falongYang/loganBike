@@ -17,6 +17,16 @@ import {
   SKIN_TONES,
 } from './avatar';
 import {
+  estimateAvatarFromPhoto,
+  sharpnessScore,
+  validateFrameSharpness,
+  validateImageDimensions,
+  validatePhotoFile,
+  validateVideoFile,
+  VIDEO_MAX_SECONDS,
+} from './photo-heuristics';
+import type { AvatarEstimates, RasterPixels } from './photo-heuristics';
+import {
   RIDER_CAMERA_MODES,
   RIDER_LIMIT,
   RIDER_NAME_MAX,
@@ -43,6 +53,8 @@ import type {
   RideCameraMode,
   SplitMode,
   RiderProfile,
+  HairStyle,
+  HelmetStyle,
   WheelSet
 } from './types';
 
@@ -642,7 +654,10 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
               <div class="section-heading"><h3>形象列表</h3><span>本地持久化</span></div>
               <div class="avatar-list" data-avatar-list></div>
               <button type="button" class="secondary-action" data-action="avatar-create">＋ 新建形象</button>
-              <button type="button" class="secondary-action" data-action="avatar-photo" disabled title="照片生成将在 P1 提供">照片生成（开发中）</button>
+              <button type="button" class="secondary-action" data-action="avatar-photo">📷 照片生成形象</button>
+              <button type="button" class="secondary-action" data-action="avatar-portrait" data-portrait-button>生成拟人化立绘</button>
+              <p class="portrait-hint" data-portrait-hint>检查本机 ComfyUI 中…</p>
+              <img class="portrait-image" data-portrait-image hidden alt="拟人化立绘（仅存于本页内存）">
             </section>
             <section class="control-section rider-list-section">
               <div class="section-heading"><h3>骑行视点档案</h3><span data-rider-count>0 / 8 个档案</span></div>
@@ -735,6 +750,33 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
       <div class="saved-heading"><div><span class="eyebrow">LOCAL GARAGE</span><h2 id="saved-builds-title">已保存方案</h2></div><span data-saved-count>0 台整车</span></div>
       <div class="saved-list" data-saved-list></div>
     </section>
+    <!-- 照片生成形象弹窗：置于模板顶层，避免 panel 祖先的 transform/filter 破坏 position:fixed -->
+    <div class="photo-modal" data-photo-modal hidden>
+      <div class="photo-modal-card" role="dialog" aria-label="照片生成形象">
+        <div class="photo-modal-head">
+          <div><span class="eyebrow">PHOTO TO AVATAR</span><h3>照片生成形象（估算）</h3></div>
+          <button type="button" class="text-button" data-action="photo-close">✕ 关闭</button>
+        </div>
+        <p class="photo-privacy">🔒 照片仅在本机处理，不会上传。原始文件用完即释放，不写入本地存储；分享链接不携带任何照片数据。LOGAN CYCLING CLUB</p>
+        <p class="photo-style-note">这是风格化映射，不是照片复刻。可选增强「生成拟人化立绘」仅向本机 ComfyUI 发送文字参数，不会发送照片字节。</p>
+        <div class="photo-source">
+          <label class="photo-source-item"><span>📷 照片（jpg / png / webp，≤10MB，≥256px）</span><input type="file" accept="image/jpeg,image/png,image/webp" data-photo-file></label>
+          <label class="photo-source-item"><span>🎬 视频（mp4 / webm / mov，≤10MB，≤60s，自动取最清晰帧）</span><input type="file" accept="video/mp4,video/webm,video/quicktime" data-photo-video></label>
+        </div>
+        <div class="photo-status" data-photo-status>等待选择照片或视频。</div>
+        <div class="photo-confirm" data-photo-confirm hidden>
+          <p class="photo-confirm-note">以下均为<b>估算值，可手动修正</b>；保存后可在捏捏编辑器微调。</p>
+          <div class="photo-confirm-grid">
+            <div class="photo-stage" data-photo-stage></div>
+            <ul class="photo-estimates" data-photo-estimates></ul>
+          </div>
+          <div class="photo-actions">
+            <button type="button" class="primary-action" data-action="photo-save">确认并存入形象库</button>
+            <button type="button" class="secondary-action" data-action="photo-cancel">放弃本次估算</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="toast-region" aria-live="polite" aria-atomic="true"><div class="app-toast" role="status" data-toast></div></div>
   `;
 
@@ -1092,6 +1134,413 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   const avatarStore = createAvatarStore();
   let avatarEditId: string | null = avatarStore.getActiveAvatarId();
 
+  /* ===== 需求8 P1：照片/视频 → 拟人化角色（方案A 本地启发式，规格 §2.0/§2.1/§2.4） ===== */
+  const photoModal = query('[data-photo-modal]');
+  const photoStatus = query('[data-photo-status]');
+  const photoConfirm = query('[data-photo-confirm]');
+  const photoStage = query('[data-photo-stage]');
+  const photoEstimates = query('[data-photo-estimates]');
+  const photoFileInput = root.querySelector<HTMLInputElement>('[data-photo-file]');
+  const photoVideoInput = root.querySelector<HTMLInputElement>('[data-photo-video]');
+  let photoPreviewConfig: AvatarConfig | null = null;
+  let photoObjectUrls: string[] = [];
+  let photoVideoEl: HTMLVideoElement | null = null;
+  let photoRestoreAvatarId: string | null = null;
+
+  const PHOTO_PREVIEW_MAX_SIDE = 512;
+  const PHOTO_NAME = '照片形象';
+
+  const HAIR_CLASS_LABELS: Record<string, string> = { long: '长发', short: '短发', buzz: '极短' };
+
+  function releasePhotoResources(): void {
+    photoPreviewConfig = null;
+    for (const url of photoObjectUrls) URL.revokeObjectURL(url);
+    photoObjectUrls = [];
+    if (photoVideoEl) {
+      photoVideoEl.pause();
+      photoVideoEl.removeAttribute('src');
+      photoVideoEl.load();
+      photoVideoEl = null;
+    }
+  }
+
+  function resetPhotoInputs(): void {
+    if (photoFileInput) photoFileInput.value = '';
+    if (photoVideoInput) photoVideoInput.value = '';
+  }
+
+  function openPhotoModal(): void {
+    photoModal.hidden = false;
+    photoConfirm.hidden = true;
+    photoStatus.textContent = '等待选择照片或视频。';
+    resetPhotoInputs();
+  }
+
+  function restoreRiderAvatar(): void {
+    const activeId = photoRestoreAvatarId ?? avatarStore.getActiveAvatarId();
+    const active = avatarStore.getAvatars().find((item) => item.id === activeId);
+    if (active) bike.setRiderAvatar?.(active);
+  }
+
+  function closePhotoModal(): void {
+    releasePhotoResources();
+    restoreRiderAvatar();
+    photoConfirm.hidden = true;
+    photoModal.hidden = true;
+    mountActiveBike(); // 渲染器曾被预览抢占，关闭后挂回当前视图主舞台
+  }
+
+  function rasterFromSource(source: CanvasImageSource, sourceWidth: number, sourceHeight: number): RasterPixels {
+    const scale = Math.min(1, PHOTO_PREVIEW_MAX_SIDE / Math.max(sourceWidth, sourceHeight));
+    const w = Math.max(1, Math.round(sourceWidth * scale));
+    const h = Math.max(1, Math.round(sourceHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('canvas 2d 上下文不可用');
+    ctx.drawImage(source, 0, 0, w, h);
+    const imageData = ctx.getImageData(0, 0, w, h);
+    return { width: w, height: h, data: imageData.data };
+  }
+
+  function mountPreview(config: AvatarConfig): void {
+    photoStage.innerHTML = '';
+    const stage = document.createElement('div');
+    stage.className = 'photo-stage-inner';
+    photoStage.appendChild(stage);
+    bike.mount(stage);
+    bike.setViewMode('full');
+    // setRiderAvatar 内部 buildRider 会以影棚默认可见性(false)重建骑手，
+    // 必须先重建、后用 rider 机位亮起，否则确认页预览是空车（lead 验收缺陷修复）。
+    bike.setRiderAvatar?.(config);
+    bike.focusStudio?.('riderFull');
+    requestAnimationFrame(() => {
+      if (!photoModal.hidden) bike.resize();
+    });
+  }
+
+  function showPhotoEstimate(config: AvatarConfig, confidence: number, estimates: AvatarEstimates): void {
+    photoPreviewConfig = config;
+    photoRestoreAvatarId = avatarStore.getActiveAvatarId();
+    const hairLabels = AVATAR_ENUM_OPTIONS['head.hairStyle'].labels;
+    const hairClassLabel = HAIR_CLASS_LABELS[estimates.hairClass] ?? estimates.hairClass;
+    const estimateTag = '估算值，可手动修正';
+    photoEstimates.innerHTML = `
+      <li><span>肤色</span><b><i class="photo-swatch" style="--swatch:${estimates.skinTone}"></i>${estimates.skinTone}</b><small>${estimateTag}</small></li>
+      <li><span>发色</span><b><i class="photo-swatch" style="--swatch:${estimates.hairColor}"></i>${estimates.hairColor}</b><small>${estimates.hairColorConfident ? estimateTag : '暗像素不足，取中性发色，建议手动修正'}</small></li>
+      <li><span>发型</span><b>${hairClassLabel} → ${escapeHtml(hairLabels[estimates.hairStyle] ?? estimates.hairStyle)}</b><small>${estimateTag}</small></li>
+      <li><span>身高</span><b>${estimates.heightCm}cm</b><small>${estimateTag}</small></li>
+      <li><span>体重感</span><b>${estimates.weightIndex} / 100</b><small>${estimateTag}</small></li>
+      <li><span>置信度</span><b>${confidence}%</b><small>低于阈值将拒绝生成</small></li>
+    `;
+    photoStatus.textContent = `✅ 本机估算完成（置信度 ${confidence}%）。这是风格化映射，不是照片复刻。`;
+    photoConfirm.hidden = false;
+    mountPreview(config);
+  }
+
+  async function handlePhotoFile(file: File): Promise<void> {
+    const fileCheck = validatePhotoFile({ type: file.type, size: file.size });
+    if (!fileCheck.ok) {
+      photoStatus.textContent = `❌ ${fileCheck.reason}`;
+      return;
+    }
+    photoStatus.textContent = '正在本机解析照片（不上传）…';
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+    } catch {
+      photoStatus.textContent = '❌ 图片解码失败，请换一张照片';
+      return;
+    }
+    const dimensionCheck = validateImageDimensions(bitmap.width, bitmap.height);
+    if (!dimensionCheck.ok) {
+      bitmap.close();
+      photoStatus.textContent = `❌ ${dimensionCheck.reason}`;
+      return;
+    }
+    const pixels = rasterFromSource(bitmap, bitmap.width, bitmap.height);
+    bitmap.close();
+    const result = estimateAvatarFromPhoto(pixels, PHOTO_NAME);
+    if (!result.ok) {
+      photoStatus.textContent = `❌ ${result.reason}`;
+      return;
+    }
+    showPhotoEstimate(result.config, result.confidence, result.estimates);
+  }
+
+  function seekVideo(video: HTMLVideoElement, time: number): Promise<void> {
+    return new Promise((resolve) => {
+      const onSeeked = (): void => {
+        video.removeEventListener('seeked', onSeeked);
+        resolve();
+      };
+      video.addEventListener('seeked', onSeeked);
+      video.currentTime = time;
+    });
+  }
+
+  async function handleVideoFile(file: File): Promise<void> {
+    const preCheck = validateVideoFile({ type: file.type, size: file.size });
+    if (!preCheck.ok) {
+      photoStatus.textContent = `❌ ${preCheck.reason}`;
+      return;
+    }
+    photoStatus.textContent = '正在本机解析视频（不上传）…';
+    const url = URL.createObjectURL(file);
+    photoObjectUrls.push(url);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.preload = 'auto';
+    video.src = url;
+    photoVideoEl = video;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error('metadata'));
+      });
+    } catch {
+      photoStatus.textContent = '❌ 视频元数据读取失败，请换一个视频';
+      return;
+    }
+    const durationCheck = validateVideoFile({ type: file.type, size: file.size }, video.duration);
+    if (!durationCheck.ok) {
+      photoStatus.textContent = `❌ ${durationCheck.reason}`;
+      return;
+    }
+    // 逐秒取样，拉普拉斯方差取最清晰帧（规格 §2.4 P1）。
+    let best: { score: number; pixels: RasterPixels | null; t: number } = { score: -1, pixels: null, t: 0 };
+    let sampled = 0;
+    const total = Math.max(1, Math.floor(Math.min(video.duration, VIDEO_MAX_SECONDS)));
+    for (let t = 0; t < total; t += 1) {
+      await seekVideo(video, Math.min(t, Math.max(0, video.duration - 0.05)));
+      const pixels = rasterFromSource(video, video.videoWidth, video.videoHeight);
+      const score = sharpnessScore(pixels);
+      sampled += 1;
+      if (score > best.score) best = { score, pixels, t };
+    }
+    const frameCheck = validateFrameSharpness(best.score, sampled);
+    if (!frameCheck.ok || !best.pixels) {
+      photoStatus.textContent = `❌ ${frameCheck.ok ? '未能取出有效帧' : frameCheck.reason}`;
+      return;
+    }
+    photoStatus.textContent = `已选取最清晰帧 @${best.t}s，正在本机估算…`;
+    const result = estimateAvatarFromPhoto(best.pixels, PHOTO_NAME);
+    if (!result.ok) {
+      photoStatus.textContent = `❌ ${result.reason}（最佳帧 @${best.t}s）`;
+      return;
+    }
+    showPhotoEstimate(result.config, result.confidence, result.estimates);
+  }
+
+  function savePhotoAvatar(): void {
+    if (!photoPreviewConfig) return;
+    const created = avatarStore.createAvatar(photoPreviewConfig, PHOTO_NAME);
+    if (!created) {
+      showToast(`形象数量已达上限（${AVATAR_LIMIT} 条），请先删除其他形象`, 'warning');
+      return;
+    }
+    avatarEditId = created.id;
+    bike.setRiderAvatar?.(created);
+    releasePhotoResources(); // 原始像素即弃：确认保存后只保留派生参数
+    photoConfirm.hidden = true;
+    photoModal.hidden = true;
+    mountActiveBike();
+    renderAvatarPanel();
+    showToast(`照片估算形象「${created.name}」已存入形象库（仅存派生参数）`, 'success');
+  }
+
+  function cancelPhotoEstimate(): void {
+    releasePhotoResources();
+    restoreRiderAvatar();
+    photoConfirm.hidden = true;
+    photoStatus.textContent = '已放弃本次估算，原始像素已释放。';
+  }
+
+  /* ===== 需求8 可选增强：本机 ComfyUI 拟人化立绘（只发文字参数，不发照片字节） ===== */
+  const COMFYUI_BASE = 'http://127.0.0.1:8188';
+  const COMFYUI_CKPT = 'animagine-xl-3.1.safetensors';
+  const COMFYUI_TIMEOUT_MS = 480_000; // 本机实测约 438s/张，留余量
+  const portraitButton = root.querySelector<HTMLButtonElement>('[data-action="avatar-portrait"]');
+  const portraitHint = query('[data-portrait-hint]');
+  const portraitImage = root.querySelector<HTMLImageElement>('[data-portrait-image]');
+  let portraitAbort: AbortController | null = null;
+  let portraitElapsedTimer = 0;
+  let portraitImageUrl: string | null = null;
+
+  async function checkComfyUI(): Promise<boolean> {
+    try {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(`${COMFYUI_BASE}/queue`, { signal: controller.signal });
+      window.clearTimeout(timeout);
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async function refreshPortraitAvailability(): Promise<void> {
+    const ok = await checkComfyUI();
+    if (portraitButton) {
+      portraitButton.disabled = !ok;
+      portraitButton.textContent = ok ? '生成拟人化立绘' : 'ComfyUI 未运行';
+    }
+    portraitHint.textContent = ok
+      ? '仅发送文字参数到本机 ComfyUI（127.0.0.1:8188），不会发送照片字节'
+      : '未检测到本机 ComfyUI（127.0.0.1:8188）；若已运行仍提示，多为 ComfyUI 未放开浏览器跨域访问（--enable-cors-header），放开后重新进入本页';
+  }
+
+  const PORTRAIT_HAIR_LABELS: Record<HairStyle, string> = {
+    buzz: 'buzz cut hair',
+    short: 'short hair',
+    quiff: 'quiff hairstyle',
+    ponytail: 'ponytail',
+    bun: 'hair bun',
+    bob: 'bob cut hair',
+    curly: 'curly hair',
+    'helmet-hidden': 'hair hidden under helmet',
+  };
+  const PORTRAIT_HELMET_LABELS: Record<HelmetStyle, string> = {
+    none: 'no helmet, bare head',
+    aero: 'aero cycling helmet',
+    road: 'road cycling helmet',
+    mtb: 'mountain bike helmet',
+    classic: 'classic leather cycling helmet',
+  };
+  const PORTRAIT_SKIN_LABELS = ['fair skin', 'light skin', 'light warm skin', 'warm tan skin', 'medium tan skin', 'tan skin', 'medium brown skin', 'brown skin', 'deep brown skin', 'dark brown skin'];
+
+  function buildPortraitPrompt(config: AvatarConfig): string {
+    const jersey = config.gear.jersey;
+    const primary = jersey.usePaintLink ? currentState.paint.primary : jersey.primaryOverride ?? currentState.paint.primary;
+    const skinIndex = SKIN_TONES.indexOf(config.head.skinTone);
+    const skinLabel = PORTRAIT_SKIN_LABELS[skinIndex >= 0 ? skinIndex : 2];
+    return [
+      'masterpiece, best quality, anime style, solo,',
+      '1girl, cyclist, full body, standing with road bicycle, white background,',
+      PORTRAIT_HAIR_LABELS[config.head.hairStyle] ?? 'short hair',
+      `${skinLabel}`,
+      `wearing ${PORTRAIT_HELMET_LABELS[config.gear.helmet] ?? 'road cycling helmet'}`,
+      `cycling jersey with ${primary} as main color`,
+    ].join(' ');
+  }
+
+  function buildComfyWorkflow(prompt: string): Record<string, unknown> {
+    return {
+      '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: COMFYUI_CKPT } },
+      '2': { class_type: 'CLIPTextEncode', inputs: { text: prompt, clip: ['1', 1] } },
+      '3': { class_type: 'CLIPTextEncode', inputs: { text: 'worst quality, low quality, bad anatomy, watermark, text', clip: ['1', 1] } },
+      '4': {
+        class_type: 'KSampler',
+        inputs: {
+          seed: Math.floor(Math.random() * 1_000_000_000),
+          steps: 28,
+          cfg: 7,
+          sampler_name: 'euler',
+          scheduler: 'normal',
+          denoise: 1,
+          model: ['1', 0],
+          positive: ['2', 0],
+          negative: ['3', 0],
+          latent_image: ['5', 0],
+        },
+      },
+      '5': { class_type: 'EmptyLatentImage', inputs: { width: 1024, height: 1024, batch_size: 1 } },
+      '6': { class_type: 'VAEDecode', inputs: { samples: ['4', 0], vae: ['1', 2] } },
+      '7': { class_type: 'SaveImage', inputs: { filename_prefix: 'logan_avatar', images: ['6', 0] } },
+    };
+  }
+
+  function sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => window.setTimeout(resolve, ms));
+  }
+
+  async function generatePortrait(): Promise<void> {
+    const record = avatarStore.getAvatars().find((item) => item.id === avatarEditId);
+    if (!record || portraitAbort) return;
+    portraitAbort = new AbortController();
+    const startedAt = Date.now();
+    if (portraitButton) portraitButton.textContent = '生成中 0s · 点击取消';
+    portraitElapsedTimer = window.setInterval(() => {
+      if (portraitButton) portraitButton.textContent = `生成中 ${Math.round((Date.now() - startedAt) / 1000)}s · 点击取消`;
+    }, 1000);
+    try {
+      const res = await fetch(`${COMFYUI_BASE}/prompt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: buildComfyWorkflow(buildPortraitPrompt(record)) }),
+        signal: portraitAbort.signal,
+      });
+      if (!res.ok) throw new Error(`ComfyUI /prompt HTTP ${res.status}`);
+      const data = await res.json() as { prompt_id?: string };
+      if (!data.prompt_id) throw new Error('ComfyUI 未返回 prompt_id');
+      const promptId = data.prompt_id;
+      const deadline = Date.now() + COMFYUI_TIMEOUT_MS;
+      let filename: string | null = null;
+      let subfolder = '';
+      while (Date.now() < deadline) {
+        if (portraitAbort.signal.aborted) throw new DOMException('aborted', 'AbortError');
+        await sleep(2000);
+        let outputs: Record<string, { images?: Array<{ filename: string; subfolder: string; type: string }> }> | undefined;
+        try {
+          const hist = await fetch(`${COMFYUI_BASE}/history/${promptId}`, { signal: portraitAbort.signal });
+          if (hist.ok) {
+            const histData = await hist.json() as Record<string, { outputs?: typeof outputs }>;
+            outputs = histData[promptId]?.outputs;
+          }
+        } catch (err) {
+          if ((err as Error).name === 'AbortError') throw err;
+          continue; // 单次轮询失败不中断，继续等待
+        }
+        if (!outputs) continue;
+        for (const nodeOutput of Object.values(outputs)) {
+          const image = nodeOutput.images?.find((item) => item.type === 'output');
+          if (image) {
+            filename = image.filename;
+            subfolder = image.subfolder ?? '';
+            break;
+          }
+        }
+        if (filename) break;
+      }
+      if (!filename) throw new Error(`生成超时（>${Math.round(COMFYUI_TIMEOUT_MS / 1000)}s），已中止`);
+      const view = await fetch(`${COMFYUI_BASE}/view?filename=${encodeURIComponent(filename)}&subfolder=${encodeURIComponent(subfolder)}&type=output`, { signal: portraitAbort.signal });
+      if (!view.ok) throw new Error(`ComfyUI /view HTTP ${view.status}`);
+      const blob = await view.blob();
+      if (portraitImageUrl) URL.revokeObjectURL(portraitImageUrl);
+      portraitImageUrl = URL.createObjectURL(blob);
+      if (portraitImage) {
+        portraitImage.src = portraitImageUrl;
+        portraitImage.hidden = false;
+      }
+      showToast('拟人化立绘已生成（仅存于页面内存，刷新即释放）', 'success');
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') showToast('已取消立绘生成', 'info');
+      else showToast(`立绘生成失败：${(err as Error).message}`, 'warning');
+    } finally {
+      window.clearInterval(portraitElapsedTimer);
+      portraitAbort = null;
+      if (portraitButton) portraitButton.textContent = '生成拟人化立绘';
+    }
+  }
+
+  async function onPortraitButtonClick(): Promise<void> {
+    if (portraitAbort) {
+      portraitAbort.abort(); // 生成中再次点击 = 取消
+      return;
+    }
+    const ok = await checkComfyUI();
+    if (!ok) {
+      if (portraitButton) {
+        portraitButton.disabled = true;
+        portraitButton.textContent = 'ComfyUI 未运行';
+      }
+      showToast('ComfyUI 未运行，无法生成立绘', 'warning');
+      return;
+    }
+    void generatePortrait();
+  }
+
   /* ===== 需求7：骑行视点档案 + 视点偏好（RiderProfile） ===== */
   const riderStore = createRiderStore();
   let riderEditId: string | null = riderStore.getCurrentId();
@@ -1408,7 +1857,10 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
     document.title = `LOGAN CYCLING CLUB · ${view === 'workshop' ? '装车工坊' : view === 'paint' ? '涂装工坊' : view === 'fitting' ? '赛道内改装' : view === 'avatar' ? '角色管理' : '骑行 HUD'}`;
     mountActiveBike();
     if (view === 'hud') startRide();
-    if (view === 'avatar') renderAvatarPanel();
+    if (view === 'avatar') {
+      renderAvatarPanel();
+      void refreshPortraitAvailability();
+    }
     renderState(store.getState());
   }
 
@@ -1897,7 +2349,22 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         showToast(`形象「${record.name}」已应用到骑手`, 'success');
         break;
       }
-    }
+      case 'avatar-photo':
+        openPhotoModal();
+        break;
+      case 'photo-close':
+        closePhotoModal();
+        break;
+      case 'photo-cancel':
+        cancelPhotoEstimate();
+        break;
+      case 'photo-save':
+        savePhotoAvatar();
+        break;
+      case 'avatar-portrait':
+        void onPortraitButtonClick();
+        break;
+      }
   });
 
   root.addEventListener('input', (event) => {
@@ -1925,6 +2392,16 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
 
   root.addEventListener('change', (event) => {
     const input = event.target as HTMLInputElement;
+    if (input.matches('[data-photo-file]')) {
+      const file = input.files?.[0];
+      if (file) void handlePhotoFile(file);
+      return;
+    }
+    if (input.matches('[data-photo-video]')) {
+      const file = input.files?.[0];
+      if (file) void handleVideoFile(file);
+      return;
+    }
     if (input.matches('[data-paint-hex]')) {
       const color = normalizeHex(input.value);
       if (color) updateZoneColor(color);
@@ -1971,6 +2448,10 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     closeWheelPickers();
+    if (!photoModal.hidden) {
+      closePhotoModal();
+      return;
+    }
     if (currentView === 'fitting') cancelFitting();
   });
 
