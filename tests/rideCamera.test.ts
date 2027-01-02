@@ -5,13 +5,25 @@ import {
   RIDE_CAMERA_TWEEN_DURATION,
   RIDE_FIRSTPERSON_FOV,
   RIDE_FIRSTPERSON_FOV_RAIN,
+  RIDE_FOLLOW_FOV_SPAN,
+  RIDE_OVERTAKE_COOLDOWN,
+  RIDE_OVERTAKE_DURATION,
+  RIDE_OVERTAKE_MIN_SPEED,
+  RIDE_OVERTAKE_POS,
   RIDE_STUDIO_FOV,
+  frameSpec,
   nextRideCameraMode,
   rideCameraModeFromIndex,
   rideCameraModeIndex,
   rideFirstPersonEyeOffset,
+  rideFirstPersonForwardCalibration,
   rideFirstPersonPitchDeg,
+  rideFollowFov,
+  rideOvertakeReturnFactor,
+  riderHeadAnchorLocal,
+  rideStemEndLocal,
 } from '../src/bikeScene';
+import { FRAMES } from '../src/catalog';
 
 describe('ride camera state machine', () => {
   it('defines the three-state cycle order 跟随→前方→第一人称', () => {
@@ -87,5 +99,143 @@ describe('first-person pitch', () => {
     const dry = rideFirstPersonPitchDeg(0, 0.5, 1, 1, false, false);
     const wet = rideFirstPersonPitchDeg(0, 0.5, 1, 1, true, false);
     expect(Math.abs(wet)).toBeGreaterThan(Math.abs(dry));
+  });
+});
+
+/* ===== 相机第二轮：AC-3.2 / AC-3.4 / AC-1.2 / AC-R.5 ===== */
+
+describe('AC-3.2 speed-adaptive follow FOV', () => {
+  const VMAX = 50;
+
+  it('spans 40°→52° across 0→vmax (40 + v/vmax·12)', () => {
+    expect(RIDE_FOLLOW_FOV_SPAN).toBe(12);
+    expect(rideFollowFov(0, VMAX)).toBeCloseTo(40, 5);
+    expect(rideFollowFov(VMAX / 4, VMAX)).toBeCloseTo(43, 5);
+    expect(rideFollowFov(VMAX / 2, VMAX)).toBeCloseTo(46, 5);
+    expect(rideFollowFov(VMAX, VMAX)).toBeCloseTo(52, 5);
+    expect(RIDE_STUDIO_FOV).toBe(40); // 基准 FOV 不变
+  });
+
+  it('clamps speed outside [0, vmax] and rejects non-finite vmax', () => {
+    expect(rideFollowFov(-10, VMAX)).toBeCloseTo(40, 5);
+    expect(rideFollowFov(120, VMAX)).toBeCloseTo(52, 5);
+    expect(rideFollowFov(30, 0)).toBeCloseTo(40, 5);
+    expect(rideFollowFov(30, Number.NaN)).toBeCloseTo(40, 5);
+  });
+
+  it('keeps adjacent-frame FOV deltas ≤1° over a continuous ramp (10-frame sampling)', () => {
+    // 模拟 0→vmax 连续加速：100 个采样点，相邻差必须 ≤1°（AC-3.2 阈值）。
+    let prev = rideFollowFov(0, VMAX);
+    for (let i = 1; i <= 100; i += 1) {
+      const fov = rideFollowFov((i / 100) * VMAX, VMAX);
+      expect(Math.abs(fov - prev)).toBeLessThanOrEqual(1);
+      prev = fov;
+    }
+    // 急刹（16km/h/s，60fps 帧步长）同样连续。
+    prev = rideFollowFov(VMAX, VMAX);
+    for (let i = 1; i <= 100; i += 1) {
+      const v = Math.max(0, VMAX - (i / 100) * 16 * (1 / 60) * 100);
+      const fov = rideFollowFov(v, VMAX);
+      expect(Math.abs(fov - prev)).toBeLessThanOrEqual(1);
+      prev = fov;
+    }
+  });
+});
+
+describe('AC-1.2 first-person eye vs stemEnd (horizontal deviation ≤0.06m)', () => {
+  // ≥2 款 stack/reach 不同的车架（catalog：tarmac-sl8 570/396、roubaix 601/388、allez-sprint）。
+  const frameIds = ['logan-tarmac-sl8', 'logan-roubaix', 'logan-allez-sprint'];
+  const heights = [150, 175, 195];
+
+  it('uses catalog frames with differing stack/reach geometry', () => {
+    const stacks = frameIds.map((id) => FRAMES.find((f) => f.id === id)?.geometry.stack);
+    expect(stacks.every((s) => typeof s === 'number')).toBe(true);
+    expect(new Set(stacks).size).toBeGreaterThanOrEqual(2);
+  });
+
+  for (const id of frameIds) {
+    const spec = frameSpec(id);
+    const stem = rideStemEndLocal(spec.headX);
+    for (const posture of ['hoods', 'drops'] as const) {
+      for (const heightCm of heights) {
+        it(`${id} ${posture} @${heightCm}cm lands within 0.06m of stemEnd.x`, () => {
+          const head = riderHeadAnchorLocal(spec.seatX, heightCm);
+          const calibration = rideFirstPersonForwardCalibration(spec.headX, spec.seatX, heightCm);
+          const offset = rideFirstPersonEyeOffset(posture, 'right', calibration);
+          const eyeX = head.x + offset.forward;
+          expect(Math.abs(eyeX - stem.x)).toBeLessThanOrEqual(0.06);
+        });
+      }
+    }
+  }
+
+  it('moves the eye with frame geometry (eye.x differs across frames)', () => {
+    const eyeXFor = (id: string, heightCm = 175): number => {
+      const spec = frameSpec(id);
+      const head = riderHeadAnchorLocal(spec.seatX, heightCm);
+      const calibration = rideFirstPersonForwardCalibration(spec.headX, spec.seatX, heightCm);
+      return head.x + rideFirstPersonEyeOffset('hoods', 'right', calibration).forward;
+    };
+    const a = eyeXFor('logan-tarmac-sl8');
+    const b = eyeXFor('logan-allez-sprint'); // stemX 0.64 vs 0.615，差异最大的一对（实测见 frameSpec）
+    expect(Math.abs(a - b)).toBeGreaterThan(0.01); // 视点随车架几何移动
+    expect(a).toBeCloseTo(rideStemEndLocal(frameSpec('logan-tarmac-sl8').headX).x, 1);
+  });
+
+  it('calibration is monotone-consistent: posture base offsets stay inside the threshold', () => {
+    expect(rideFirstPersonEyeOffset('drops', 'right').forward).toBe(0.05);
+    expect(rideFirstPersonEyeOffset('hoods', 'right').forward).toBe(0.02);
+  });
+});
+
+describe('AC-R.5 eye height vs rider height (150→195cm)', () => {
+  const spec = frameSpec('logan-tarmac-sl8');
+
+  const eyeYFor = (heightCm: number): number => {
+    const head = riderHeadAnchorLocal(spec.seatX, heightCm);
+    const offset = rideFirstPersonEyeOffset('hoods', 'right');
+    return head.y + offset.up;
+  };
+
+  it('raises the eye monotonically with heightCm', () => {
+    let prev = -Infinity;
+    for (const cm of [150, 160, 165, 172, 175, 185, 190, 195]) {
+      const eyeY = eyeYFor(cm);
+      expect(eyeY).toBeGreaterThan(prev);
+      prev = eyeY;
+    }
+  });
+
+  it('moves the eye up by ≥0.15m from 150→195cm', () => {
+    expect(eyeYFor(195) - eyeYFor(150)).toBeGreaterThanOrEqual(0.15);
+  });
+
+  it('keeps the eye clear of the handlebar at both extremes (no clip into bars)', () => {
+    // stemEnd.y = 1.34；视点须保持在把横上方 ≥0.1m。
+    expect(eyeYFor(150)).toBeGreaterThan(1.34 + 0.1);
+    expect(eyeYFor(195)).toBeGreaterThan(1.34 + 0.1);
+  });
+});
+
+describe('AC-3.4 overtake shot constants and return easing', () => {
+  it('defines spec trigger/position/duration/cooldown values', () => {
+    expect(RIDE_OVERTAKE_MIN_SPEED).toBe(35);
+    expect(RIDE_OVERTAKE_DURATION).toBe(1.2);
+    expect(RIDE_OVERTAKE_COOLDOWN).toBe(20);
+    expect(RIDE_OVERTAKE_POS).toEqual({ x: -1.2, y: 1.2, z: 6.5 });
+  });
+
+  it('eases back to the follow position via smoothstep (monotone 0→1)', () => {
+    expect(rideOvertakeReturnFactor(0)).toBe(0);
+    expect(rideOvertakeReturnFactor(0.5)).toBeCloseTo(0.5, 5);
+    expect(rideOvertakeReturnFactor(1)).toBe(1);
+    let prev = -Infinity;
+    for (let i = 0; i <= 20; i += 1) {
+      const factor = rideOvertakeReturnFactor(i / 20);
+      expect(factor).toBeGreaterThanOrEqual(prev);
+      prev = factor;
+    }
+    expect(rideOvertakeReturnFactor(-0.5)).toBe(0); // clamp
+    expect(rideOvertakeReturnFactor(1.5)).toBe(1);
   });
 });

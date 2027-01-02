@@ -33,6 +33,7 @@ import type {
   BikeStore,
   BuildState,
   FocusPart,
+  StudioFocusPart,
   PaintConfig,
   PaintFinish,
   PaintMaterial,
@@ -322,6 +323,12 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
                 <button type="button" data-action="auto-rotate" aria-pressed="false">自动旋转</button>
                 <button type="button" data-action="snapshot">摄影 PNG</button>
                 <button type="button" data-action="share-link">分享链接</button>
+                <div class="segmented" aria-label="人物机位">
+                  <button type="button" data-action="rider-focus" data-focus-part="riderFull" aria-pressed="false">全身</button>
+                  <button type="button" data-action="rider-focus" data-focus-part="riderFace" aria-pressed="false">面部</button>
+                  <button type="button" data-action="rider-focus" data-focus-part="riderLeg" aria-pressed="false">腿部</button>
+                  <button type="button" data-action="rider-focus" data-focus-part="riderOnBike" aria-pressed="false">人车</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1780,11 +1787,19 @@ export function mountApp(root: HTMLElement, store: BikeStore, bike: BikeControll
         setText('[data-current-part]', `${button.textContent ?? ''} / ${summary.groupset.name}`);
         break;
       }
+      case 'rider-focus': {
+        // 摄影棚人物展示机位（需求7 §2.5，AC-V.1/V.2）：只切相机，不改查看模式与部件选中态。
+        const part = button.dataset.focusPart as StudioFocusPart;
+        bike.focusStudio?.(part);
+        setPressed('[data-action="rider-focus"]', (item) => item.dataset.focusPart === button.dataset.focusPart);
+        break;
+      }
       case 'view-mode': {
         viewMode = button.dataset.mode === 'exploded' ? 'exploded' : 'full';
         bike.setViewMode(viewMode);
         activeFocus = '';
         setPressed('[data-action="focus"]', () => false);
+        setPressed('[data-action="rider-focus"]', () => false);
         setPressed('[data-action="view-mode"]', (item) => item.dataset.mode === viewMode);
         setText('[data-current-part]', summary.groupset.name);
         break;

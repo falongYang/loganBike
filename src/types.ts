@@ -1,6 +1,12 @@
 export type AppView = 'workshop' | 'paint' | 'fitting' | 'hud' | 'avatar';
 export type Axle = 'front' | 'rear';
 export type FocusPart = 'frame' | 'frontWheel' | 'rearWheel' | 'drivetrain' | 'cockpit';
+
+/** 摄影棚人物展示机位（需求7 §2.5，AC-V.1/V.2）。独立联合：FocusPart 保持封闭（catalog 的 Record<FocusPart,string> 依赖）。 */
+export type RiderFocusPart = 'riderFull' | 'riderFace' | 'riderLeg' | 'riderOnBike';
+
+/** 摄影棚聚焦全集 = 车体五组 + 人物四机位。 */
+export type StudioFocusPart = FocusPart | RiderFocusPart;
 export type ViewMode = 'full' | 'detail' | 'exploded';
 export type PaintZone = 'primary' | 'secondary' | 'accent' | 'logo';
 export type PaintMaterial = 'solid' | 'crackle' | 'chameleon';
@@ -149,6 +155,8 @@ export interface BikeController {
   update(state: BuildState): void;
   setViewMode(mode: ViewMode): void;
   focus(part: FocusPart): void;
+  /** 摄影棚人物展示机位（含 riderFull 等四预设，只增不改的扩展入口）。 */
+  focusStudio?(part: StudioFocusPart): void;
   setAutoRotate(enabled: boolean): void;
   resize(): void;
   snapshot(): string;

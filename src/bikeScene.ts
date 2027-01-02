@@ -10,7 +10,6 @@ import type {
   AvatarConfig,
   BikeController,
   BuildState,
-  FocusPart,
   PaintConfig,
   RiderAnchor,
   RiderAnchorName,
@@ -20,6 +19,7 @@ import type {
   RiderHandedness,
   RideTelemetry,
   RiderViewPrefs,
+  StudioFocusPart,
   ViewMode,
 } from './types';
 import { computeSummary } from './store';
@@ -104,6 +104,52 @@ export const RIDE_STUDIO_FOV = 40;
 export const RIDE_CAMERA_TWEEN_DURATION = 0.8;
 export const RIDE_AUTO_DROPS_SPEED = 38;
 
+/* ===== 相机第二轮（AC-3.2 / AC-3.4 / AC-1.2 / AC-R.5）：纯函数与常量 ===== */
+
+/** 跟随视角速度自适应 FOV 跨度：40° + (v/vmax)·12° → 52°（规格 §2.2）。 */
+export const RIDE_FOLLOW_FOV_SPAN = 12;
+
+/** 超车镜头（AC-3.4）：触发速度阈值 / 机位 / 回位时长 / 冷却。 */
+export const RIDE_OVERTAKE_MIN_SPEED = 35;
+export const RIDE_OVERTAKE_POS = { x: -1.2, y: 1.2, z: 6.5 };
+export const RIDE_OVERTAKE_DURATION = 1.2;
+export const RIDE_OVERTAKE_COOLDOWN = 20;
+
+/** 跟随视角速度自适应 FOV：v 连续变化时输出连续，无单帧跳变（AC-3.2）。 */
+export function rideFollowFov(speed: number, vmax: number): number {
+  if (!(vmax > 0) || !Number.isFinite(speed) || !Number.isFinite(vmax)) return RIDE_STUDIO_FOV;
+  return RIDE_STUDIO_FOV + THREE.MathUtils.clamp(speed / vmax, 0, 1) * RIDE_FOLLOW_FOV_SPAN;
+}
+
+/** 超车镜头回位缓动：smoothstep，t=0 在超车机位、t=1 回到常规跟拍位（AC-3.4）。 */
+export function rideOvertakeReturnFactor(t: number): number {
+  const x = THREE.MathUtils.clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+/** 标准车架 stemEnd（bike 局部系，对齐 cockpit 构建 headTop.x+0.15 = headX+0.08）。 */
+export function rideStemEndLocal(headX: number): { x: number; y: number } {
+  return { x: headX + 0.08, y: 1.34 };
+}
+
+/**
+ * 骑手头部锚点（bike 局部系）——buildRider 的 headCenter 同源公式（单一真值源）：
+ * hip=(seatX-0.02, 1.5, 0)，竖直分量随 s² 缩放（AC-R.5：150→195cm 眼高差 ≥0.15m）。
+ */
+export function riderHeadAnchorLocal(seatX: number, heightCm: number): { x: number; y: number } {
+  const s = heightCm / 175;
+  const sv = s * s;
+  return { x: seatX - 0.02 + 0.6 * s, y: 1.5 + (0.13 + 0.21) * sv };
+}
+
+/**
+ * 第一人称前向校准（AC-1.2）：使 eye.x = stemEnd.x + 姿态基偏移，
+ * 对任意车架几何（frameSpec.headX/seatX）与身高成立。
+ */
+export function rideFirstPersonForwardCalibration(headX: number, seatX: number, heightCm: number): number {
+  return rideStemEndLocal(headX).x - riderHeadAnchorLocal(seatX, heightCm).x;
+}
+
 export function rideCameraModeIndex(mode: RideCameraMode): number {
   return RIDE_CAMERA_MODES.indexOf(mode);
 }
@@ -125,12 +171,17 @@ export interface RideFirstPersonEyeOffset {
   side: number;
 }
 
-/** 第一人称视点相对骑手头部锚点的偏移（bike 局部系，+X 前向）；handedness 镜像横向偏移。 */
-export function rideFirstPersonEyeOffset(posture: RidePosture, handedness: RiderHandedness): RideFirstPersonEyeOffset {
+/**
+ * 第一人称视点相对骑手头部锚点的偏移（bike 局部系，+X 前向）；handedness 镜像横向偏移。
+ * forwardCalibration（AC-1.2）：由车架几何换算的前向校准量，使视点水平落在 stemEnd ±0.06m 内；
+ * 姿态基偏移 drops 0.05 / hoods 0.02（≤0.06 阈值内），缺省 0 保持纯偏移语义。
+ */
+export function rideFirstPersonEyeOffset(posture: RidePosture, handedness: RiderHandedness, forwardCalibration = 0): RideFirstPersonEyeOffset {
   const side = handedness === 'right' ? 0.05 : -0.05;
+  const forwardBase = posture === 'drops' ? 0.05 : 0.02;
   return posture === 'drops'
-    ? { forward: 0.1, up: -0.05, side }
-    : { forward: 0.06, up: -0.02, side };
+    ? { forward: forwardCalibration + forwardBase, up: -0.05, side }
+    : { forward: forwardCalibration + forwardBase, up: -0.02, side };
 }
 
 /**
@@ -238,7 +289,8 @@ function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
   ];
 }
 
-function frameSpec(id: string): FrameSpec {
+/** 车架几何规格（导出供 AC-1.2/AC-R.5 单测构造标准车架几何）。 */
+export function frameSpec(id: string): FrameSpec {
   const key = id.toLowerCase();
   const h = hashId(key);
   const aero = /aero|sl8|tarmac|madone|propel|venge|foil/.test(key);
@@ -1226,6 +1278,11 @@ export function createBikeScene(): BikeController {
   let rideWeather: 'sunny' | 'dusk' | 'rain' = 'sunny';
   let rideSwayInput = false;
   let rideCamTween: RideCamTween | null = null;
+  // 超车镜头状态（AC-3.4）：null = 未触发；触发后 1.2s smoothstep 回常规跟拍位。
+  let overtakeTween: { elapsed: number } | null = null;
+  let overtakeCooldown = 0;
+  /** 上帧「跟车中」判定（v>20 且未加速）：加速脱离跟车即超车触发条件的一半。 */
+  let rideWasDrafting = false;
   let riderPrefs: RiderViewPrefs = { handedness: 'right', posture: 'auto', defaultCamera: 'follow' };
   let roadTextures: { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } | null = null;
 
@@ -1804,6 +1861,9 @@ export function createBikeScene(): BikeController {
     riderMaterials = materials;
 
     const s = config.body.heightCm / 175;
+    // 竖直分量用 s²（AC-R.5）：150→195cm 头部锚点上移 ≥0.15m；175cm 基准不变。
+    // 与导出纯函数 riderHeadAnchorLocal 保持同源（单一真值源）。
+    const sv = s * s;
     const legRatio = config.body.legRatio;
     const armRatio = config.body.armRatio;
     const slim = config.body.bodyShape.slim;
@@ -1816,7 +1876,7 @@ export function createBikeScene(): BikeController {
     // 固定接触锚点（与车架几何一致）：臀在座垫、手在弯把上沿、脚在踏板。
     const frame = frameSpec(currentState.frameId);
     const hip = new THREE.Vector3(frame.seatX - 0.02, 1.5, 0);
-    const shoulder = hip.clone().add(new THREE.Vector3(0.45 * s, 0.13 * s, 0));
+    const shoulder = hip.clone().add(new THREE.Vector3(0.45 * s, 0.13 * sv, 0));
     const pedalAngleA = -0.6;
     const foot1 = new THREE.Vector3(
       BB.x + Math.cos(pedalAngleA) * 0.17,
@@ -1885,7 +1945,7 @@ export function createBikeScene(): BikeController {
       group.add(object);
     };
     const neckBase = shoulder.clone().add(new THREE.Vector3(0.04, 0.04, 0));
-    const headCenter = shoulder.clone().add(new THREE.Vector3(0.15 * s, 0.21 * s, 0));
+    const headCenter = shoulder.clone().add(new THREE.Vector3(0.15 * s, 0.21 * sv, 0));
     taperTube(group, neckBase, headCenter.clone().add(new THREE.Vector3(-headR * 0.4, -headR * 0.5, 0)), chestR * 0.4, 0.045, materials.skin, 12);
     const faceScale: Record<string, [number, number, number]> = {
       oval: [1, 1.15, 0.95],
@@ -2043,7 +2103,10 @@ export function createBikeScene(): BikeController {
    */
   function computeFirstPersonPose(outPos: THREE.Vector3, outTarget: THREE.Vector3, gradeDeg: number, staticPose: boolean): number {
     const posture = resolveRidePosture();
-    const offset = rideFirstPersonEyeOffset(posture, riderPrefs.handedness);
+    // AC-1.2：前向校准——视点水平落在 stemEnd ±0.06m 内（任意车架/身高）。
+    const frame = frameSpec(currentState.frameId);
+    const calibration = rideFirstPersonForwardCalibration(frame.headX, frame.seatX, riderConfig.body.heightCm);
+    const offset = rideFirstPersonEyeOffset(posture, riderPrefs.handedness, calibration);
     const forward = new THREE.Vector3(1, 0, 0).applyQuaternion(bike.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(bike.quaternion);
     const sideVec = new THREE.Vector3(0, 0, offset.side).applyQuaternion(bike.quaternion);
@@ -2275,6 +2338,8 @@ export function createBikeScene(): BikeController {
     const changed = mode !== nextMode;
     mode = nextMode;
     applyExplodeTargets();
+    // 离开骑手机位预设时恢复默认可见性（影棚隐藏 / 骑行显示）；爆炸视图不含人物。
+    if (riderGroup && !rideOn) riderGroup.visible = false;
     if (!changed) return;
     if (nextMode === 'detail') {
       tweenCamera(new THREE.Vector3(0.2, 0.8, 2.0), new THREE.Vector3(-0.45, 0.5, 0.08));
@@ -2285,16 +2350,30 @@ export function createBikeScene(): BikeController {
     }
   }
 
-  function focus(part: FocusPart): void {
+  /** 摄影棚聚焦：车体五组（原 focus 语义）+ 人物四机位（AC-V.1/V.2，经 focusStudio 暴露）。 */
+  function focus(part: StudioFocusPart): void {
     if (disposed) return;
-    const presets: Record<FocusPart, { position: THREE.Vector3; target: THREE.Vector3 }> = {
+    const presets: Record<StudioFocusPart, { position: THREE.Vector3; target: THREE.Vector3 }> = {
       frame: { position: new THREE.Vector3(2.8, 1.8, 4.2), target: new THREE.Vector3(0, 0.9, 0) },
       frontWheel: { position: new THREE.Vector3(1.9, 1.2, 2.4), target: FRONT_AXLE.clone() },
       rearWheel: { position: new THREE.Vector3(-0.2, 1.2, 2.4), target: REAR_AXLE.clone() },
       drivetrain: { position: new THREE.Vector3(0.2, 0.8, 2.0), target: new THREE.Vector3(-0.45, 0.5, 0.08) },
       cockpit: { position: new THREE.Vector3(1.6, 1.8, 2.2), target: new THREE.Vector3(0.55, 1.3, 0) },
+      // 摄影棚人物展示机位（需求7 §2.5，AC-V.1/V.2）。
+      riderFull: { position: new THREE.Vector3(2.6, 1.7, 3.4), target: new THREE.Vector3(0, 1.0, 0) },
+      riderFace: { position: new THREE.Vector3(0.9, 1.62, 1.5), target: new THREE.Vector3(0, 1.55, 0) },
+      riderLeg: { position: new THREE.Vector3(1.3, 0.7, 1.9), target: new THREE.Vector3(-0.3, 0.75, 0) },
+      riderOnBike: { position: new THREE.Vector3(2.2, 1.5, 2.8), target: new THREE.Vector3(0, 1.05, 0) },
     };
     const preset = presets[part];
+    // 人物机位在影棚下临时显示骑手（爆炸视图除外）；其他机位恢复默认可见性。
+    const isRiderPreset = part === 'riderFull' || part === 'riderFace' || part === 'riderLeg' || part === 'riderOnBike';
+    if (isRiderPreset) {
+      if (!riderGroup) buildRider();
+      if (riderGroup) riderGroup.visible = mode !== 'exploded';
+    } else if (riderGroup && !rideOn) {
+      riderGroup.visible = false;
+    }
     const target = preset.target.clone();
     if (mode === 'exploded' && part !== 'frame') {
       const assembly = assemblies.find((item) =>
@@ -2452,6 +2531,9 @@ export function createBikeScene(): BikeController {
       wheelAngle = 0;
       rideSwayInput = false;
       rideCamTween = null;
+      overtakeTween = null;
+      overtakeCooldown = 0;
+      rideWasDrafting = false;
       rideCamMode = 'follow';
       lastTelemetry = emptyTelemetry();
       rideCamPos.set(-2.7, 1.6, 4.4);
@@ -2500,6 +2582,13 @@ export function createBikeScene(): BikeController {
     setRideCameraMode(rideCameraModeFromIndex(i));
   }
 
+  /** 当前组套 vmax（随气动值），供 rideTick 与 setRideCameraMode 共用（AC-3.2）。 */
+  function currentVmax(): number {
+    const spec = rideSpec(currentState.groupsetId);
+    const aeroNorm = clamp((rideAero - 70) / 30, 0, 1);
+    return spec.vmax * (0.9 + aeroNorm * 0.2);
+  }
+
   /**
    * 需求7 首选入口：三态骑行相机切换。
    * ride 模式下 0.8s smoothstep 补间（位置+target+FOV 同插值），reducedMotion 硬切；
@@ -2511,6 +2600,11 @@ export function createBikeScene(): BikeController {
     if (mode === rideCamMode) return;
     rideCamMode = mode;
     rideCamTween = null;
+    // 视角切换打断超车镜头；置冷却防止松手后立即连环触发（AC-3.4）。
+    if (overtakeTween) {
+      overtakeTween = null;
+      overtakeCooldown = RIDE_OVERTAKE_COOLDOWN;
+    }
     applyRiderHeadVisibility();
     if (rideOn) {
       const toPos = new THREE.Vector3();
@@ -2519,6 +2613,7 @@ export function createBikeScene(): BikeController {
       if (mode === 'follow') {
         toPos.set(-2.7, 1.6, 4.4);
         toTarget.set(0, 0.62, -0.6);
+        toFov = rideFollowFov(rideSpeed, currentVmax());
       } else if (mode === 'front') {
         toPos.set(3.8, 1.35, 1.4);
         toTarget.set(0, 0.7, 0);
@@ -2557,7 +2652,7 @@ export function createBikeScene(): BikeController {
     const step = clamp(dt, 0, 0.08);
     const spec = rideSpec(currentState.groupsetId);
     const aeroNorm = clamp((rideAero - 70) / 30, 0, 1);
-    const vmax = spec.vmax * (0.9 + aeroNorm * 0.2);
+    const vmax = currentVmax();
     const acc = spec.acc * (0.9 + aeroNorm * 0.2);
     rideT += step;
     const accelInput = input.throttle ? acc * 9.5 * (1 - rideSpeed / vmax) : 0;
@@ -2584,6 +2679,8 @@ export function createBikeScene(): BikeController {
     if (rideCamMode === 'follow') {
       rideCamPos.set(-2.7, 1.6, 4.4);
       rideCamTarget.set(0, 0.62, -0.6);
+      // AC-3.2：跟随视角 FOV 随速度连续过渡 40→52°。
+      targetFov = rideFollowFov(v, vmax);
     } else if (rideCamMode === 'front') {
       rideCamPos.set(3.8, 1.35, 1.4);
       rideCamTarget.set(0, 0.7, 0);
@@ -2591,6 +2688,18 @@ export function createBikeScene(): BikeController {
       // 第一人称：每帧绑定骑手头部锚点世界变换（含俯仰抖动；补间结束后才叠加）。
       targetFov = computeFirstPersonPose(rideCamPos, rideCamTarget, gradeDeg, false);
     }
+    // AC-3.4：超车镜头触发——脱离跟车（上帧跟车、本帧加速）且速度 >35km/h；
+    // 跟随模式专属、补间期间不触发、20s 冷却、reducedMotion 完全禁用。
+    overtakeCooldown = Math.max(0, overtakeCooldown - step);
+    if (
+      rideCamMode === 'follow' && !reducedMotion && !rideCamTween && !overtakeTween &&
+      overtakeCooldown <= 0 && rideWasDrafting && v > RIDE_OVERTAKE_MIN_SPEED && input.throttle
+    ) {
+      overtakeTween = { elapsed: 0 };
+      camera.position.set(RIDE_OVERTAKE_POS.x, RIDE_OVERTAKE_POS.y, RIDE_OVERTAKE_POS.z);
+    }
+    // 上帧「跟车中」快照：v>20 且未加速（下帧作为触发判据）。
+    rideWasDrafting = !input.throttle && v > 20;
     if (rideCamTween) {
       // 0.8s smoothstep：位置、target 与 FOV 共用同一 t（规格 AC-S.1/S.2）。
       const tween = rideCamTween;
@@ -2609,10 +2718,27 @@ export function createBikeScene(): BikeController {
       camera.updateProjectionMatrix();
     } else {
       const follow = reducedMotion ? 1 : 1 - Math.exp(-step * 4);
-      camera.position.lerp(rideCamPos, follow);
+      if (overtakeTween && rideCamMode === 'follow') {
+        // 超车回位：1.2s smoothstep 从超车机位回到常规跟拍位（target 正常跟随）。
+        overtakeTween.elapsed += step;
+        const t = clamp(overtakeTween.elapsed / RIDE_OVERTAKE_DURATION, 0, 1);
+        camera.position.lerpVectors(
+          new THREE.Vector3(RIDE_OVERTAKE_POS.x, RIDE_OVERTAKE_POS.y, RIDE_OVERTAKE_POS.z),
+          rideCamPos,
+          rideOvertakeReturnFactor(t),
+        );
+        if (t >= 1) {
+          overtakeTween = null;
+          overtakeCooldown = RIDE_OVERTAKE_COOLDOWN;
+        }
+      } else {
+        camera.position.lerp(rideCamPos, follow);
+      }
       controls.target.lerp(rideCamTarget, follow);
-      if (Math.abs(camera.fov - RIDE_STUDIO_FOV) > 0.01) {
-        camera.fov = RIDE_STUDIO_FOV;
+      // FOV 向目标阻尼收敛（速度自适应 40→52；front 40），连续无单帧跳变。
+      if (Math.abs(camera.fov - targetFov) > 0.01) {
+        camera.fov += (targetFov - camera.fov) * follow;
+        if (Math.abs(camera.fov - targetFov) <= 0.01) camera.fov = targetFov;
         camera.updateProjectionMatrix();
       }
     }
@@ -2720,5 +2846,5 @@ export function createBikeScene(): BikeController {
     dirty = true;
   }, 0);
 
-  return { mount, update, setViewMode, focus, setAutoRotate, resize, snapshot, getCanvas, dispose, setRideMode, rideTick, setRideWeather, setRideCamera, setRideCameraMode, setRiderAvatar, getRiderAnchor, setRiderPrefs };
+  return { mount, update, setViewMode, focus, focusStudio: focus, setAutoRotate, resize, snapshot, getCanvas, dispose, setRideMode, rideTick, setRideWeather, setRideCamera, setRideCameraMode, setRiderAvatar, getRiderAnchor, setRiderPrefs };
 }
