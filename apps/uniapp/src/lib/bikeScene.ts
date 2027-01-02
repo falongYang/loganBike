@@ -8,15 +8,25 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // @ts-ignore -- rounded primitives replace bare boxes on small parts.
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type {
+  AvatarConfig,
   BikeController,
   BuildState,
-  FocusPart,
   PaintConfig,
+  RiderAnchor,
+  RiderAnchorName,
+  RideCameraMode,
   RideInput,
+  RidePosture,
+  RiderHandedness,
   RideTelemetry,
+  RiderViewPrefs,
+  StudioFocusPart,
   ViewMode,
 } from './types';
 import { computeSummary } from './store';
+import { WHEELSETS, findComputer, findHandlebar, findMount } from './catalog';
+import { computeWeatherPhysics } from '../features/weatherPhysics';
+import { makeAvatarConfig, normalizeAvatarConfig } from './avatar';
 
 type Rgb = [number, number, number];
 
@@ -62,6 +72,17 @@ interface CameraTween {
   duration: number;
 }
 
+interface RideCamTween {
+  fromPos: THREE.Vector3;
+  toPos: THREE.Vector3;
+  fromTarget: THREE.Vector3;
+  toTarget: THREE.Vector3;
+  fromFov: number;
+  toFov: number;
+  elapsed: number;
+  duration: number;
+}
+
 interface RideSpec {
   vmax: number;
   acc: number;
@@ -75,6 +96,112 @@ function rideSpec(id: string): RideSpec {
   if (/105/.test(key)) return { vmax: 42, acc: 0.9 };
   const h = hashId(key);
   return { vmax: 42 + (h % 10), acc: 0.9 + (h % 3) * 0.1 };
+}
+
+/* ===== 需求7：三态骑行相机纯函数（导出供单测与 UI 循环切换复用） ===== */
+
+export const RIDE_CAMERA_MODES: readonly RideCameraMode[] = ['follow', 'front', 'firstPerson'];
+export const RIDE_FIRSTPERSON_FOV = 72;
+export const RIDE_FIRSTPERSON_FOV_RAIN = 68;
+export const RIDE_STUDIO_FOV = 40;
+export const RIDE_CAMERA_TWEEN_DURATION = 0.8;
+export const RIDE_AUTO_DROPS_SPEED = 38;
+
+/* ===== 相机第二轮（AC-3.2 / AC-3.4 / AC-1.2 / AC-R.5）：纯函数与常量 ===== */
+
+/** 跟随视角速度自适应 FOV 跨度：40° + (v/vmax)·12° → 52°（规格 §2.2）。 */
+export const RIDE_FOLLOW_FOV_SPAN = 12;
+
+/** 超车镜头（AC-3.4）：触发速度阈值 / 机位 / 回位时长 / 冷却。 */
+export const RIDE_OVERTAKE_MIN_SPEED = 35;
+export const RIDE_OVERTAKE_POS = { x: -1.2, y: 1.2, z: 6.5 };
+export const RIDE_OVERTAKE_DURATION = 1.2;
+export const RIDE_OVERTAKE_COOLDOWN = 20;
+
+/** 跟随视角速度自适应 FOV：v 连续变化时输出连续，无单帧跳变（AC-3.2）。 */
+export function rideFollowFov(speed: number, vmax: number): number {
+  if (!(vmax > 0) || !Number.isFinite(speed) || !Number.isFinite(vmax)) return RIDE_STUDIO_FOV;
+  return RIDE_STUDIO_FOV + THREE.MathUtils.clamp(speed / vmax, 0, 1) * RIDE_FOLLOW_FOV_SPAN;
+}
+
+/** 超车镜头回位缓动：smoothstep，t=0 在超车机位、t=1 回到常规跟拍位（AC-3.4）。 */
+export function rideOvertakeReturnFactor(t: number): number {
+  const x = THREE.MathUtils.clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+/** 标准车架 stemEnd（bike 局部系，对齐 cockpit 构建 headTop.x+0.15 = headX+0.08）。 */
+export function rideStemEndLocal(headX: number): { x: number; y: number } {
+  return { x: headX + 0.08, y: 1.34 };
+}
+
+/**
+ * 骑手头部锚点（bike 局部系）——buildRider 的 headCenter 同源公式（单一真值源）：
+ * hip=(seatX-0.02, 1.5, 0)，竖直分量随 s² 缩放（AC-R.5：150→195cm 眼高差 ≥0.15m）。
+ */
+export function riderHeadAnchorLocal(seatX: number, heightCm: number): { x: number; y: number } {
+  const s = heightCm / 175;
+  const sv = s * s;
+  return { x: seatX - 0.02 + 0.6 * s, y: 1.5 + (0.13 + 0.21) * sv };
+}
+
+/**
+ * 第一人称前向校准（AC-1.2）：使 eye.x = stemEnd.x + 姿态基偏移，
+ * 对任意车架几何（frameSpec.headX/seatX）与身高成立。
+ */
+export function rideFirstPersonForwardCalibration(headX: number, seatX: number, heightCm: number): number {
+  return rideStemEndLocal(headX).x - riderHeadAnchorLocal(seatX, heightCm).x;
+}
+
+export function rideCameraModeIndex(mode: RideCameraMode): number {
+  return RIDE_CAMERA_MODES.indexOf(mode);
+}
+
+/** 兼容层：setRideCamera(i) 的 0/1/2 → 模式；越界取模循环。 */
+export function rideCameraModeFromIndex(i: number): RideCameraMode {
+  const idx = ((Math.round(i) % RIDE_CAMERA_MODES.length) + RIDE_CAMERA_MODES.length) % RIDE_CAMERA_MODES.length;
+  return RIDE_CAMERA_MODES[idx] ?? 'follow';
+}
+
+/** C 键循环：follow → front → firstPerson → follow。 */
+export function nextRideCameraMode(mode: RideCameraMode): RideCameraMode {
+  return rideCameraModeFromIndex(rideCameraModeIndex(mode) + 1);
+}
+
+export interface RideFirstPersonEyeOffset {
+  forward: number;
+  up: number;
+  side: number;
+}
+
+/**
+ * 第一人称视点相对骑手头部锚点的偏移（bike 局部系，+X 前向）；handedness 镜像横向偏移。
+ * forwardCalibration（AC-1.2）：由车架几何换算的前向校准量，使视点水平落在 stemEnd ±0.06m 内；
+ * 姿态基偏移 drops 0.05 / hoods 0.02（≤0.06 阈值内），缺省 0 保持纯偏移语义。
+ */
+export function rideFirstPersonEyeOffset(posture: RidePosture, handedness: RiderHandedness, forwardCalibration = 0): RideFirstPersonEyeOffset {
+  const side = handedness === 'right' ? 0.05 : -0.05;
+  const forwardBase = posture === 'drops' ? 0.05 : 0.02;
+  return posture === 'drops'
+    ? { forward: forwardCalibration + forwardBase, up: -0.05, side }
+    : { forward: forwardCalibration + forwardBase, up: -0.02, side };
+}
+
+/**
+ * 第一人称俯仰角（度）：pitch = grade·0.4° + bob；
+ * bob = sin(rideSway·2)·0.6°·swayFactor + 0.25°·sin(pedal)，雨 ×1.4；
+ * reducedMotion（或补间期静态目标）只保留坡度项。
+ */
+export function rideFirstPersonPitchDeg(
+  gradeDeg: number,
+  rideSway: number,
+  pedalSin: number,
+  swayFactor: number,
+  rain: boolean,
+  reducedMotion: boolean,
+): number {
+  const bob = reducedMotion ? 0 : (Math.sin(rideSway * 2) * 0.6 * swayFactor + 0.25 * pedalSin) * (rain ? 1.4 : 1);
+  return gradeDeg * 0.4 + bob;
 }
 
 function emptyTelemetry(): RideTelemetry {
@@ -165,7 +292,8 @@ function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
   ];
 }
 
-function frameSpec(id: string): FrameSpec {
+/** 车架几何规格（导出供 AC-1.2/AC-R.5 单测构造标准车架几何）。 */
+export function frameSpec(id: string): FrameSpec {
   const key = id.toLowerCase();
   const h = hashId(key);
   const aero = /aero|sl8|tarmac|madone|propel|venge|foil/.test(key);
@@ -765,7 +893,7 @@ function drawPaintBump(
 
 function makeLogoTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  // 2x supersampled: 1024x192 backing store, 512x96 drawing space.
+  // 2x supersampled: 1024x192 backing store, drawing coords in the 512x96 space.
   canvas.width = 1024;
   canvas.height = 192;
   const context = canvas.getContext('2d');
@@ -988,6 +1116,8 @@ export function createBikeScene(): BikeController {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(1, 1, false);
+  const maxAnisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+
   const canvas = renderer.domElement;
   canvas.dataset.testid = 'bike-canvas';
   canvas.style.display = 'block';
@@ -998,7 +1128,7 @@ export function createBikeScene(): BikeController {
   const scene = new THREE.Scene();
   const backgroundTexture = makeRadialTexture('#171221', '#060608');
   scene.background = backgroundTexture;
-  backgroundTexture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  backgroundTexture.anisotropy = maxAnisotropy;
   const studioFog = new THREE.Fog(0x060608, 10, 34);
   scene.fog = studioFog;
 
@@ -1051,7 +1181,7 @@ export function createBikeScene(): BikeController {
   scene.add(rim);
 
   const floorTexture = makeRadialTexture('#1a1a22', '#060608');
-  floorTexture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  floorTexture.anisotropy = maxAnisotropy;
   const floorMaterial = new THREE.MeshBasicMaterial({ map: floorTexture });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
@@ -1066,7 +1196,7 @@ export function createBikeScene(): BikeController {
   scene.add(shadowCatcher);
 
   const contactTexture = makeContactTexture();
-  contactTexture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  contactTexture.anisotropy = maxAnisotropy;
   const contact = new THREE.Mesh(
     new THREE.PlaneGeometry(3.6, 1.4),
     new THREE.MeshBasicMaterial({
@@ -1081,12 +1211,12 @@ export function createBikeScene(): BikeController {
   scene.add(contact);
 
   const paint = makePaintTexture();
-  paint.texture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  paint.texture.anisotropy = maxAnisotropy;
   const logoTexture = makeLogoTexture();
-  logoTexture.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  logoTexture.anisotropy = maxAnisotropy;
   const paintSurface = makePaintSurfaceMaps();
-  paintSurface.bump.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
-  paintSurface.roughness.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  paintSurface.bump.anisotropy = maxAnisotropy;
+  paintSurface.roughness.anisotropy = maxAnisotropy;
   const paintMaterial = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: paint.texture,
@@ -1114,7 +1244,7 @@ export function createBikeScene(): BikeController {
     side: THREE.DoubleSide,
   });
   const brushedRoughness = makeBrushedRoughnessTexture();
-  brushedRoughness.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  brushedRoughness.anisotropy = maxAnisotropy;
   const groupBrushed = brushedRoughness.clone();
   groupBrushed.repeat.set(8, 8);
   groupBrushed.needsUpdate = true;
@@ -1127,8 +1257,8 @@ export function createBikeScene(): BikeController {
   const carbonMaps = makeCarbonTextures();
   carbonMaps.map.repeat.set(4, 1);
   carbonMaps.roughnessMap.repeat.set(4, 1);
-  carbonMaps.map.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
-  carbonMaps.roughnessMap.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+  carbonMaps.map.anisotropy = maxAnisotropy;
+  carbonMaps.roughnessMap.anisotropy = maxAnisotropy;
 
   const carbonMaterial = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
@@ -1202,6 +1332,24 @@ export function createBikeScene(): BikeController {
     roughness: 0.7,
     metalness: 0.05,
   });
+  // F-NEW-011 座舱配件材质（工程示意：码表机身 / 屏幕 / 码表架）
+  const computerBodyMaterial = new THREE.MeshStandardMaterial({
+    color: 0x15171a,
+    roughness: 0.5,
+    metalness: 0.2,
+  });
+  const computerScreenMaterial = new THREE.MeshStandardMaterial({
+    color: 0x0b1218,
+    roughness: 0.25,
+    metalness: 0.05,
+    emissive: 0x2c6c8a,
+    emissiveIntensity: 0.55,
+  });
+  const mountMaterial = new THREE.MeshStandardMaterial({
+    color: 0x1c1e21,
+    roughness: 0.58,
+    metalness: 0.28,
+  });
 
   const bike = new THREE.Group();
   scene.add(bike);
@@ -1242,7 +1390,7 @@ export function createBikeScene(): BikeController {
   let reducedMotion = motionQuery.matches;
 
   let rideOn = false;
-  let rideCam = 0;
+  let rideCamMode: RideCameraMode = 'follow';
   let rideSpeed = 0;
   let rideT = 0;
   let rideDist = 0;
@@ -1254,11 +1402,15 @@ export function createBikeScene(): BikeController {
   let rideAero = 90;
   let roadGroup: THREE.Group | null = null;
   let rideWeather: 'sunny' | 'dusk' | 'rain' = 'sunny';
-  let roadTextures: {
-    map: THREE.CanvasTexture;
-    roughnessMap: THREE.CanvasTexture;
-    normalMap: THREE.CanvasTexture;
-  } | null = null;
+  let rideSwayInput = false;
+  let rideCamTween: RideCamTween | null = null;
+  // 超车镜头状态（AC-3.4）：null = 未触发；触发后 1.2s smoothstep 回常规跟拍位。
+  let overtakeTween: { elapsed: number } | null = null;
+  let overtakeCooldown = 0;
+  /** 上帧「跟车中」判定（v>20 且未加速）：加速脱离跟车即超车触发条件的一半。 */
+  let rideWasDrafting = false;
+  let riderPrefs: RiderViewPrefs = { handedness: 'right', posture: 'auto', defaultCamera: 'follow' };
+  let roadTextures: { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture; normalMap: THREE.CanvasTexture } | null = null;
 
   const RIDE_WEATHER_PRESETS: Record<
     'sunny' | 'dusk' | 'rain',
@@ -1376,12 +1528,6 @@ export function createBikeScene(): BikeController {
   function updateWeatherTween(delta: number): boolean {
     if (!weatherTween) return false;
     const tween = weatherTween;
-    if (reducedMotion) {
-      // D1: reduced motion jumps straight to the end state instead of sweeping.
-      setWeatherInstant(tween.to);
-      dirty = true;
-      return true;
-    }
     tween.elapsed += delta;
     const t = clamp(tween.elapsed / 0.8, 0, 1);
     const eased = t * t * (3 - 2 * t);
@@ -1462,10 +1608,11 @@ export function createBikeScene(): BikeController {
       12,
     );
     cap.castShadow = true;
+    const cageAxis = new THREE.Vector3(0, 0, 1);
     for (const offset of [-0.06, 0.06]) {
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.012, 48), accentMaterial);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.004, 16, 32), accentMaterial);
       ring.position.copy(bottleCenter).addScaledVector(downDir, offset);
-      ring.quaternion.setFromUnitVectors(UP, downDir);
+      ring.quaternion.setFromUnitVectors(cageAxis, downDir);
       ring.castShadow = true;
       frameGroup.add(ring);
     }
@@ -1639,16 +1786,10 @@ export function createBikeScene(): BikeController {
     const chain = new THREE.Mesh(new THREE.TubeGeometry(chainCurve, 220, 0.007, 8, true), chainMaterial);
     chain.castShadow = true;
     drivetrainGroup.add(chain);
-    // Rounded link plates + instanced pin barrels (kept as two InstancedMeshes so
-    // 120 links still cost only 2 draw calls).
     const linkGeometry = new RoundedBoxGeometry(0.018, 0.008, 0.011, 1, 0.002);
     const links = new THREE.InstancedMesh(linkGeometry, cassetteMaterial, 120);
-    const linkPinGeometry = new THREE.CylinderGeometry(0.0022, 0.0022, 0.012, 10);
-    const linkPins = new THREE.InstancedMesh(linkPinGeometry, spokeMaterial, 120);
     const matrix = new THREE.Matrix4();
-    const linkPinMatrix = new THREE.Matrix4();
     const quat = new THREE.Quaternion();
-    const linkPinQuat = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(0, 0, 1));
     const xAxis = new THREE.Vector3(1, 0, 0);
     for (let i = 0; i < 120; i += 1) {
       const t = i / 120;
@@ -1657,17 +1798,100 @@ export function createBikeScene(): BikeController {
       quat.setFromUnitVectors(xAxis, tangent);
       matrix.compose(point, quat, new THREE.Vector3(1, 1, 1));
       links.setMatrixAt(i, matrix);
-      linkPinMatrix.compose(point, linkPinQuat, new THREE.Vector3(1, 1, 1));
-      linkPins.setMatrixAt(i, linkPinMatrix);
     }
     links.instanceMatrix.needsUpdate = true;
-    linkPins.instanceMatrix.needsUpdate = true;
     links.castShadow = true;
     drivetrainGroup.add(links);
-    drivetrainGroup.add(linkPins);
   }
 
-  function buildCockpit(frameId: string): void {
+  /**
+   * F-NEW-011 车把几何规格：相对 stemEnd 的局部偏移（x 向前、y 向上、z 横向 × side）。
+   * 未装（handlebarId 缺省）= STOCK_BAR，与原厂弯把逐参数一致，保证默认外观与相机标定不变。
+   */
+  interface BarGeometrySpec {
+    /** 上把半宽（m）。 */
+    halfWidth: number;
+    /** 弯把曲线采样点 [dx, dy, dzOff]。 */
+    curve: Array<[number, number, number]>;
+    /** 弯把管径。 */
+    tubeRadius: number;
+    hoodSize: [number, number, number];
+    hoodOffset: [number, number];
+    hoodTilt: number;
+    leverFrom: [number, number];
+    leverTo: [number, number];
+    /** 上把缠绕段数（-0.16..0.16 均布）；气动扁上把为 0，改走上把外侧缠绕。 */
+    topsWraps: number;
+    /** 气动扁上把截面 [前后向厚度, 高度, 横向长度]；缺省为圆管。 */
+    aeroTops?: [number, number, number];
+    /** 气动弯把外侧转角缠绕段数（每侧）。 */
+    aeroEdgeWraps?: number;
+    dropWraps: number;
+  }
+
+  const STOCK_BAR: BarGeometrySpec = {
+    halfWidth: 0.2,
+    curve: [
+      [0, 0, 0],
+      [0.12, -0.01, 0.01],
+      [0.18, -0.1, 0.01],
+      [0.14, -0.22, 0.01],
+      [0.02, -0.24, 0.01],
+    ],
+    tubeRadius: 0.017,
+    hoodSize: [0.06, 0.09, 0.035],
+    hoodOffset: [0.1, -0.04],
+    hoodTilt: -0.25,
+    leverFrom: [0.12, -0.06],
+    leverTo: [0.15, -0.16],
+    topsWraps: 9,
+    dropWraps: 10,
+  };
+
+  const COMPACT_BAR: BarGeometrySpec = {
+    halfWidth: 0.185,
+    curve: [
+      [0, 0, 0],
+      [0.085, -0.006, 0.008],
+      [0.128, -0.072, 0.008],
+      [0.112, -0.15, 0.008],
+      [0.02, -0.17, 0.008],
+    ],
+    tubeRadius: 0.0165,
+    hoodSize: [0.055, 0.082, 0.034],
+    hoodOffset: [0.072, -0.036],
+    hoodTilt: -0.2,
+    leverFrom: [0.088, -0.052],
+    leverTo: [0.106, -0.132],
+    topsWraps: 8,
+    dropWraps: 9,
+  };
+
+  const AERO_BAR: BarGeometrySpec = {
+    halfWidth: 0.205,
+    curve: [
+      [0, 0, 0],
+      [0.15, -0.014, 0.006],
+      [0.205, -0.108, 0.006],
+      [0.165, -0.23, 0.006],
+      [0.026, -0.245, 0.006],
+    ],
+    tubeRadius: 0.0165,
+    hoodSize: [0.064, 0.095, 0.036],
+    hoodOffset: [0.122, -0.045],
+    hoodTilt: -0.28,
+    leverFrom: [0.146, -0.068],
+    leverTo: [0.178, -0.168],
+    topsWraps: 0,
+    aeroTops: [0.05, 0.026, 0.37],
+    aeroEdgeWraps: 3,
+    dropWraps: 10,
+  };
+
+  function buildCockpit(
+    frameId: string,
+    accessory: Pick<BuildState, 'handlebarId' | 'computerId' | 'mountId'> = {},
+  ): void {
     disposeGroup(cockpitGroup);
     const spec = frameSpec(frameId);
     const seatTop = new THREE.Vector3(spec.seatX, 1.27, 0);
@@ -1709,55 +1933,528 @@ export function createBikeScene(): BikeController {
     const stemEnd = new THREE.Vector3(headTop.x + 0.15, 1.34, 0);
     tubeBetween(cockpitGroup, headTop, stemEnd, 0.022, carbonMaterial, 16);
     box(cockpitGroup, [0.05, 0.05, 0.06], [stemEnd.x, stemEnd.y, 0], carbonMaterial);
-    tubeBetween(
-      cockpitGroup,
-      new THREE.Vector3(stemEnd.x, stemEnd.y, -0.2),
-      new THREE.Vector3(stemEnd.x, stemEnd.y, 0.2),
-      0.017,
-      rubberMaterial,
-      16,
-    );
-    // Bar-tape wrap on the tops: smooth 32-segment cylindrical bands (no faceted
-    // 8-segment torus rings in close-up).
-    const tapeGeo = new THREE.CylinderGeometry(0.0195, 0.0195, 0.032, 32);
-    for (let i = 0; i < 9; i += 1) {
-      const z = -0.16 + i * 0.04;
-      const wrap = new THREE.Mesh(tapeGeo, tapeMaterial);
-      wrap.rotation.x = Math.PI / 2;
-      wrap.position.set(stemEnd.x, stemEnd.y, z);
-      cockpitGroup.add(wrap);
+
+    // ── 车把：未装 → 原厂弯把（STOCK_BAR），compact / aero 按目录款式切换 ──
+    const barShape = findHandlebar(accessory.handlebarId)?.shape;
+    const barSpec = barShape === 'compact' ? COMPACT_BAR : barShape === 'aero' ? AERO_BAR : STOCK_BAR;
+    const tapeAxis = new THREE.Vector3(0, 0, 1);
+    if (barSpec.aeroTops) {
+      const [depth, height, length] = barSpec.aeroTops;
+      box(cockpitGroup, [depth, height, length], [stemEnd.x, stemEnd.y, 0], carbonMaterial);
+      // 扁上把两端 → 弯把转角的圆管过渡
+      for (const side of [-1, 1]) {
+        tubeBetween(
+          cockpitGroup,
+          new THREE.Vector3(stemEnd.x, stemEnd.y, side * (length / 2 - 0.004)),
+          new THREE.Vector3(stemEnd.x, stemEnd.y, side * barSpec.halfWidth),
+          barSpec.tubeRadius,
+          carbonMaterial,
+          12,
+        );
+      }
+      const edgeWraps = barSpec.aeroEdgeWraps ?? 3;
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < edgeWraps; i += 1) {
+          const z = side * (barSpec.halfWidth - 0.012 - i * 0.03);
+          const wrap = new THREE.Mesh(
+            new THREE.TorusGeometry(barSpec.tubeRadius + 0.0015, 0.0035, 16, 32),
+            tapeMaterial,
+          );
+          wrap.position.set(stemEnd.x, stemEnd.y, z);
+          cockpitGroup.add(wrap);
+        }
+      }
+    } else {
+      tubeBetween(
+        cockpitGroup,
+        new THREE.Vector3(stemEnd.x, stemEnd.y, -barSpec.halfWidth),
+        new THREE.Vector3(stemEnd.x, stemEnd.y, barSpec.halfWidth),
+        barSpec.tubeRadius,
+        rubberMaterial,
+        16,
+      );
+      // Bar-tape wrap on the tops.
+      for (let i = 0; i < barSpec.topsWraps; i += 1) {
+        const z = -0.16 + i * 0.04;
+        const wrap = new THREE.Mesh(
+          new THREE.TorusGeometry(barSpec.tubeRadius + 0.0015, 0.0035, 16, 32),
+          tapeMaterial,
+        );
+        wrap.position.set(stemEnd.x, stemEnd.y, z);
+        cockpitGroup.add(wrap);
+      }
     }
+    // ── 下把弯管 / 把带 / 手变 / 刹把（按 barSpec 参数）──
     for (const side of [-1, 1]) {
-      const z = side * 0.2;
-      const dropPoints = [
-        new THREE.Vector3(stemEnd.x, stemEnd.y, z),
-        new THREE.Vector3(stemEnd.x + 0.12, stemEnd.y - 0.01, z + side * 0.01),
-        new THREE.Vector3(stemEnd.x + 0.18, stemEnd.y - 0.1, z + side * 0.01),
-        new THREE.Vector3(stemEnd.x + 0.14, stemEnd.y - 0.22, z + side * 0.01),
-        new THREE.Vector3(stemEnd.x + 0.02, stemEnd.y - 0.24, z + side * 0.01),
-      ];
+      const z = side * barSpec.halfWidth;
+      const dropPoints = barSpec.curve.map(
+        ([dx, dy, dz]) => new THREE.Vector3(stemEnd.x + dx, stemEnd.y + dy, z + side * dz),
+      );
       const curve = new THREE.CatmullRomCurve3(dropPoints);
-      const bar = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.017, 12, false), rubberMaterial);
+      const bar = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 32, barSpec.tubeRadius, 12, false),
+        rubberMaterial,
+      );
       bar.castShadow = true;
       cockpitGroup.add(bar);
       // Bar-tape wrap segments following the drop curve.
-      for (let i = 1; i <= 10; i += 1) {
-        const t = i / 11;
-        const wrap = new THREE.Mesh(tapeGeo, tapeMaterial);
+      for (let i = 1; i <= barSpec.dropWraps; i += 1) {
+        const t = i / (barSpec.dropWraps + 1);
+        const wrap = new THREE.Mesh(
+          new THREE.TorusGeometry(barSpec.tubeRadius + 0.0015, 0.0035, 16, 32),
+          tapeMaterial,
+        );
         wrap.position.copy(curve.getPointAt(t));
-        wrap.quaternion.setFromUnitVectors(UP, curve.getTangentAt(t).normalize());
+        wrap.quaternion.setFromUnitVectors(tapeAxis, curve.getTangentAt(t).normalize());
         cockpitGroup.add(wrap);
       }
-      box(cockpitGroup, [0.06, 0.09, 0.035], [stemEnd.x + 0.1, stemEnd.y - 0.04, z], rubberMaterial, -0.25);
+      box(
+        cockpitGroup,
+        barSpec.hoodSize,
+        [stemEnd.x + barSpec.hoodOffset[0], stemEnd.y + barSpec.hoodOffset[1], z],
+        rubberMaterial,
+        barSpec.hoodTilt,
+      );
       tubeBetween(
         cockpitGroup,
-        new THREE.Vector3(stemEnd.x + 0.12, stemEnd.y - 0.06, z),
-        new THREE.Vector3(stemEnd.x + 0.15, stemEnd.y - 0.16, z),
+        new THREE.Vector3(stemEnd.x + barSpec.leverFrom[0], stemEnd.y + barSpec.leverFrom[1], z),
+        new THREE.Vector3(stemEnd.x + barSpec.leverTo[0], stemEnd.y + barSpec.leverTo[1], z),
         0.008,
         carbonMaterial,
         8,
       );
     }
+
+    // ── 码表架 + 码表（可选，工程示意几何；未装则完全不生成）──
+    const mountModel = findMount(accessory.mountId);
+    const computerModel = findComputer(accessory.computerId);
+    if (mountModel || computerModel) {
+      let mountTop: THREE.Vector3;
+      if (mountModel && mountModel.style === 'out-front') {
+        // 前置延伸：把立前端支臂 + 顶部卡座，码表悬在把横前方
+        tubeBetween(
+          cockpitGroup,
+          new THREE.Vector3(stemEnd.x + 0.01, stemEnd.y - 0.006, 0),
+          new THREE.Vector3(stemEnd.x + 0.158, stemEnd.y + 0.012, 0),
+          0.008,
+          carbonMaterial,
+          12,
+        );
+        box(
+          cockpitGroup,
+          [0.024, 0.014, 0.05],
+          [stemEnd.x + 0.016, stemEnd.y - 0.002, 0],
+          mountMaterial,
+          -0.1,
+        );
+        const puckX = stemEnd.x + 0.167;
+        const puckY = stemEnd.y + 0.016;
+        const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.012, 24), mountMaterial);
+        puck.position.set(puckX, puckY + 0.006, 0);
+        puck.castShadow = true;
+        cockpitGroup.add(puck);
+        mountTop = new THREE.Vector3(puckX, puckY + 0.012, 0);
+      } else {
+        // 把立直装：把立顶盖上的短底座 + 卡座（未装架但装了码表时也落在把立顶位）
+        if (mountModel) {
+          box(cockpitGroup, [0.046, 0.012, 0.052], [stemEnd.x, stemEnd.y + 0.031, 0], mountMaterial);
+        }
+        const puckY = stemEnd.y + (mountModel ? 0.037 : 0.03);
+        const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.01, 24), mountMaterial);
+        puck.position.set(stemEnd.x, puckY + 0.005, 0);
+        puck.castShadow = true;
+        cockpitGroup.add(puck);
+        mountTop = new THREE.Vector3(stemEnd.x, puckY + 0.01, 0);
+      }
+      if (computerModel) {
+        // 机身尺寸随屏幕类型示意：彩色导航屏更大
+        const bodySize: [number, number, number] =
+          computerModel.screen === 'gps-color' ? [0.098, 0.02, 0.062] : [0.082, 0.018, 0.054];
+        const bodyY = mountTop.y + bodySize[1] / 2;
+        box(cockpitGroup, bodySize, [mountTop.x, bodyY, 0], computerBodyMaterial);
+        // 屏幕面板：略小于机身、朝骑手微仰
+        const screenSize: [number, number, number] = [bodySize[0] * 0.74, 0.003, bodySize[2] * 0.8];
+        box(
+          cockpitGroup,
+          screenSize,
+          [mountTop.x - bodySize[0] * 0.02, bodyY + bodySize[1] / 2 + 0.001, 0],
+          computerScreenMaterial,
+          -0.1,
+        );
+      }
+    }
+  }
+
+  /* ===== P0 程序化参数化骑手（路线 A，零外部依赖，Canvas 贴图不使用） ===== */
+
+  let riderGroup: THREE.Group | null = null;
+  let riderHeadAnchor: THREE.Object3D | null = null;
+  let riderHeadParts: THREE.Object3D[] = [];
+  let riderConfig: AvatarConfig = makeAvatarConfig('logan-club');
+  interface RiderMaterials {
+    skin: THREE.MeshStandardMaterial;
+    skinDark: THREE.MeshStandardMaterial;
+    hair: THREE.MeshStandardMaterial;
+    jersey: THREE.MeshStandardMaterial;
+    jerseyAccent: THREE.MeshStandardMaterial;
+    helmet: THREE.MeshStandardMaterial;
+  }
+  let riderMaterials: RiderMaterials | null = null;
+
+  function taperTube(
+    parent: THREE.Group,
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    radiusA: number,
+    radiusB: number,
+    material: THREE.Material,
+    segments = 14,
+  ): THREE.Mesh {
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = Math.max(dir.length(), 0.001);
+    const geometry = new THREE.CylinderGeometry(radiusB, radiusA, len, segments);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(a).addScaledVector(dir, 0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    mesh.castShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  /** 两段肢体解析 IK：hip→knee→ankle（膝盖朝 +x 前方）。 */
+  function solveTwoBone(
+    hip: THREE.Vector3,
+    ankle: THREE.Vector3,
+    l1: number,
+    l2: number,
+    bendDir: THREE.Vector3,
+  ): THREE.Vector3 {
+    const delta = new THREE.Vector3().subVectors(ankle, hip);
+    const flat = new THREE.Vector3(delta.x, delta.y, 0);
+    let d = flat.length();
+    const maxReach = (l1 + l2) * 0.995;
+    if (d > maxReach) {
+      flat.multiplyScalar(maxReach / (d || 1));
+      d = maxReach;
+    }
+    const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+    const h = Math.sqrt(Math.max(0.0001, l1 * l1 - a * a));
+    const dir = flat.clone().normalize();
+    const flatBend = new THREE.Vector3(bendDir.x, bendDir.y, 0);
+    const perp = flatBend.clone().addScaledVector(dir, -flatBend.dot(dir));
+    if (perp.lengthSq() < 1e-6) perp.set(0, 1, 0);
+    perp.normalize();
+    const knee = new THREE.Vector3(
+      hip.x + dir.x * a + perp.x * h,
+      hip.y + dir.y * a + perp.y * h,
+      (hip.z + ankle.z) * 0.5,
+    );
+    return knee;
+  }
+
+  function buildRider(): void {
+    if (riderGroup) {
+      bike.remove(riderGroup);
+      disposeGroup(riderGroup);
+      if (riderMaterials) {
+        riderMaterials.skin.dispose();
+        riderMaterials.skinDark.dispose();
+        riderMaterials.hair.dispose();
+        riderMaterials.jersey.dispose();
+        riderMaterials.jerseyAccent.dispose();
+        riderMaterials.helmet.dispose();
+      }
+      riderGroup = null;
+      riderHeadAnchor = null;
+      riderMaterials = null;
+    }
+
+    const config = riderConfig;
+    const group = new THREE.Group();
+    const materials: RiderMaterials = {
+      skin: new THREE.MeshStandardMaterial({ color: config.head.skinTone, roughness: 0.68 }),
+      skinDark: new THREE.MeshStandardMaterial({ color: new THREE.Color(config.head.skinTone).multiplyScalar(0.82), roughness: 0.7 }),
+      hair: new THREE.MeshStandardMaterial({ color: config.head.hairColor, roughness: 0.85 }),
+      jersey: new THREE.MeshStandardMaterial({ color: '#e9e7e2', roughness: 0.8 }),
+      jerseyAccent: new THREE.MeshStandardMaterial({ color: '#c8102e', roughness: 0.8 }),
+      helmet: new THREE.MeshStandardMaterial({ color: '#d0d3d6', roughness: 0.4, metalness: 0.15 }),
+    };
+    riderMaterials = materials;
+
+    const s = config.body.heightCm / 175;
+    // 竖直分量用 s²（AC-R.5）：150→195cm 头部锚点上移 ≥0.15m；175cm 基准不变。
+    // 与导出纯函数 riderHeadAnchorLocal 保持同源（单一真值源）。
+    const sv = s * s;
+    const legRatio = config.body.legRatio;
+    const armRatio = config.body.armRatio;
+    const slim = config.body.bodyShape.slim;
+    const athletic = config.body.bodyShape.athletic;
+    const sturdy = config.body.bodyShape.sturdy;
+    const chestR = THREE.MathUtils.clamp(0.135 + (athletic * 0.6 + sturdy * 0.4) * 0.0009, 0.12, 0.21);
+    const waistR = THREE.MathUtils.clamp(0.125 + sturdy * 0.0007 - slim * 0.0004, 0.1, 0.18);
+    const headR = 0.115 * s;
+
+    // 固定接触锚点（与车架几何一致）：臀在座垫、手在弯把上沿、脚在踏板。
+    const frame = frameSpec(currentState.frameId);
+    const hip = new THREE.Vector3(frame.seatX - 0.02, 1.5, 0);
+    const shoulder = hip.clone().add(new THREE.Vector3(0.45 * s, 0.13 * sv, 0));
+    const pedalAngleA = -0.6;
+    const foot1 = new THREE.Vector3(
+      BB.x + Math.cos(pedalAngleA) * 0.17,
+      BB.y + Math.sin(pedalAngleA) * 0.17,
+      0.18,
+    );
+    const foot2 = new THREE.Vector3(
+      BB.x + Math.cos(Math.PI - pedalAngleA) * 0.17,
+      BB.y + Math.sin(Math.PI - pedalAngleA) * 0.17,
+      -0.18,
+    );
+    const handTarget = new THREE.Vector3(frame.headX + 0.08, 1.35, 0);
+
+    // 躯干（骑行服主色）+ 髋部（骑行裤）。
+    taperTube(group, hip, shoulder, waistR, chestR, materials.jersey, 16);
+    taperTube(group, hip.clone().add(new THREE.Vector3(0, 0.02, 0)), hip.clone().add(new THREE.Vector3(0.1, -0.06, 0)), waistR * 1.06, waistR, materials.jersey, 14);
+
+    // 腿：髋→膝（裤）→踝（肤）→锁鞋，双脚贴合两侧踏板。
+    const thigh = 0.66 * s * legRatio;
+    const shin = 0.6 * s * legRatio;
+    for (const side of [1, -1] as const) {
+      const hipJoint = new THREE.Vector3(hip.x + 0.02, hip.y - 0.04, side * (waistR * 0.55));
+      const ankleTarget = side === 1 ? foot1 : foot2;
+      const knee = solveTwoBone(hipJoint, ankleTarget, thigh, shin, new THREE.Vector3(1, 0, 0));
+      const ankle = hipJoint.clone().add(
+        new THREE.Vector3().subVectors(ankleTarget, hipJoint).setLength(Math.min(ankleTarget.distanceTo(hipJoint), (thigh + shin) * 0.995)),
+      );
+      taperTube(group, hipJoint, knee, waistR * 0.5, chestR * 0.42, materials.jersey, 12);
+      taperTube(group, knee, ankle, chestR * 0.4, 0.035, materials.skin, 12);
+      const shoeColor = config.gear.shoes === 'road' ? '#e8e8ea' : config.gear.shoes === 'mtb' ? '#2a2a2e' : '#8a8f96';
+      const shoe = new THREE.Mesh(new RoundedBoxGeometry(0.17 * s, 0.06, 0.075, 2, 0.02), new THREE.MeshStandardMaterial({ color: shoeColor, roughness: 0.5 }));
+      shoe.position.set(ankle.x + 0.035 * s, ankle.y + 0.012, ankle.z);
+      shoe.castShadow = true;
+      group.add(shoe);
+    }
+
+    // 臂：肩→肘（袖）→腕（肤）→手（手套）。
+    const upper = 0.35 * s * armRatio;
+    const fore = 0.33 * s * armRatio;
+    for (const side of [1, -1] as const) {
+      const shoulderJoint = new THREE.Vector3(shoulder.x, shoulder.y + 0.01, side * chestR * 0.72);
+      const wristTarget = handTarget.clone().setZ(side * 0.19);
+      const wristDist = wristTarget.distanceTo(shoulderJoint);
+      const reach = (upper + fore) * 0.995;
+      const wrist = wristDist > reach
+        ? shoulderJoint.clone().add(new THREE.Vector3().subVectors(wristTarget, shoulderJoint).setLength(reach))
+        : wristTarget;
+      const elbow = solveTwoBone(shoulderJoint, wrist, upper, fore, new THREE.Vector3(0, -1, 0));
+      taperTube(group, shoulderJoint, elbow, chestR * 0.55, 0.042, materials.jersey, 12);
+      taperTube(group, elbow, wrist, 0.042, 0.03, materials.skin, 12);
+      if (config.gear.gloves === 'full') {
+        taperTube(group, wrist.clone().add(new THREE.Vector3(-0.06, 0.02, 0)), wrist, 0.034, 0.036, materials.jerseyAccent, 10);
+      }
+      const handMat = config.gear.gloves === 'none' ? materials.skin : materials.jerseyAccent;
+      const hand = new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.045, 0.06, 2, 0.015), handMat);
+      hand.position.set(wrist.x + 0.035, wrist.y - 0.005, wrist.z);
+      hand.castShadow = true;
+      group.add(hand);
+    }
+
+    // 头部：颈 + 头球（脸型控制缩放）+ 五官 + 发型 + 头盔。
+    // 头部网格单独登记（需求7：第一人称下对主相机隐藏，颈/肩/四肢保留可见）。
+    const headParts: THREE.Object3D[] = [];
+    const addHeadPart = (object: THREE.Object3D): void => {
+      headParts.push(object);
+      group.add(object);
+    };
+    const neckBase = shoulder.clone().add(new THREE.Vector3(0.04, 0.04, 0));
+    const headCenter = shoulder.clone().add(new THREE.Vector3(0.15 * s, 0.21 * sv, 0));
+    taperTube(group, neckBase, headCenter.clone().add(new THREE.Vector3(-headR * 0.4, -headR * 0.5, 0)), chestR * 0.4, 0.045, materials.skin, 12);
+    const faceScale: Record<string, [number, number, number]> = {
+      oval: [1, 1.15, 0.95],
+      round: [1, 1, 1],
+      square: [1.02, 1, 1.02],
+      heart: [0.98, 1.1, 0.9],
+      long: [0.9, 1.22, 0.9],
+      diamond: [0.95, 1.12, 0.92],
+    };
+    const fs = faceScale[config.head.faceShape] ?? faceScale.oval;
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(headR, 18, 14), materials.skin);
+    headMesh.position.copy(headCenter);
+    headMesh.scale.set(fs[0], fs[1], fs[2]);
+    headMesh.castShadow = true;
+    addHeadPart(headMesh);
+
+    const eyeR = 0.0105 * (config.head.eyes.size / 100);
+    const eyeZ = 0.034 + config.head.eyes.spacing * 0.0005;
+    const eyeMat = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.3 });
+    for (const side of [1, -1] as const) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 8, 6), eyeMat);
+      eye.position.set(headCenter.x + headR * 0.82 * fs[0], headCenter.y + 0.015 * fs[1], headCenter.z + side * eyeZ * fs[2]);
+      addHeadPart(eye);
+      const browW = 0.052;
+      const browH = 0.006 + config.head.brow.thickness * 0.00006;
+      const brow = new THREE.Mesh(new RoundedBoxGeometry(0.014, browH, browW, 2, Math.min(0.0025, browH * 0.3)), materials.hair);
+      brow.position.set(
+        headCenter.x + headR * 0.88 * fs[0],
+        headCenter.y + 0.015 + 0.032 + config.head.brow.height * 0.0006,
+        headCenter.z + side * eyeZ * fs[2],
+      );
+      brow.rotation.x = -config.head.brow.angle * 0.35 * side;
+      addHeadPart(brow);
+    }
+    const nose = new THREE.Mesh(
+      new RoundedBoxGeometry(0.028, 0.05 * (config.head.nose.length / 50), 0.03 * (config.head.nose.width / 50), 2, 0.004),
+      materials.skinDark,
+    );
+    nose.position.set(headCenter.x + headR * 0.94 * fs[0], headCenter.y - 0.012 * fs[1], headCenter.z);
+    addHeadPart(nose);
+    const mouth = new THREE.Mesh(
+      new RoundedBoxGeometry(0.012, 0.009, 0.05 * (config.head.mouth.width / 50), 2, 0.0025),
+      new THREE.MeshStandardMaterial({ color: '#7a3b30', roughness: 0.6 }),
+    );
+    mouth.position.set(headCenter.x + headR * 0.9 * fs[0], headCenter.y - 0.058 * fs[1], headCenter.z);
+    mouth.rotation.x = -config.head.mouth.curve * 0.15;
+    addHeadPart(mouth);
+
+    // 发型（头盔 none 或 helmets 边缘露发）。
+    const hairStyle = config.head.hairStyle;
+    const showHair = hairStyle !== 'helmet-hidden';
+    if (showHair) {
+      const capTheta = hairStyle === 'buzz' ? 1.35 : hairStyle === 'bob' ? 1.9 : 1.5;
+      const capScale = hairStyle === 'buzz' ? 1.04 : hairStyle === 'bob' ? 1.14 : 1.09;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(headR * capScale, 16, 10, 0, Math.PI * 2, 0, capTheta), materials.hair);
+      cap.position.copy(headCenter);
+      cap.scale.set(fs[0], fs[1], fs[2]);
+      cap.castShadow = true;
+      addHeadPart(cap);
+      if (hairStyle === 'quiff') {
+        const quiff = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.05, 0.1, 2, 0.012), materials.hair);
+        quiff.position.set(headCenter.x + headR * 0.5, headCenter.y + headR * fs[1] * 0.85, headCenter.z);
+        quiff.rotation.z = 0.3;
+        addHeadPart(quiff);
+      } else if (hairStyle === 'ponytail') {
+        const ponytail = taperTube(group, headCenter.clone().add(new THREE.Vector3(-headR * 0.8, headR * 0.3, 0)), headCenter.clone().add(new THREE.Vector3(-headR * 1.6, -headR * 1.6, 0)), 0.05, 0.02, materials.hair, 8);
+        addHeadPart(ponytail);
+      } else if (hairStyle === 'bun') {
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.4, 10, 8), materials.hair);
+        bun.position.set(headCenter.x - headR * 0.95, headCenter.y + headR * 0.45, headCenter.z);
+        addHeadPart(bun);
+      } else if (hairStyle === 'curly') {
+        for (let i = 0; i < 6; i += 1) {
+          const a = (i / 6) * Math.PI * 2;
+          const curl = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.3, 8, 6), materials.hair);
+          curl.position.set(
+            headCenter.x + Math.cos(a) * headR * 0.75 * fs[0],
+            headCenter.y + headR * fs[1] * 0.72,
+            headCenter.z + Math.sin(a) * headR * 0.75 * fs[2],
+          );
+          addHeadPart(curl);
+        }
+      }
+    }
+
+    // 头盔款式（none = 不戴）。
+    if (config.gear.helmet !== 'none') {
+      const helmetR = headR * 1.14;
+      const helmetGeo = new THREE.SphereGeometry(helmetR, 16, 12, 0, Math.PI * 2, 0, 1.45);
+      const helmet = new THREE.Mesh(helmetGeo, materials.helmet);
+      helmet.position.copy(headCenter);
+      helmet.scale.set(fs[0], fs[1], fs[2]);
+      helmet.castShadow = true;
+      addHeadPart(helmet);
+      if (config.gear.helmet === 'aero') {
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(helmetR * 0.5, 12, 8), materials.helmet);
+        tail.position.set(headCenter.x - helmetR * 1.1, headCenter.y + helmetR * 0.25, headCenter.z);
+        tail.scale.set(1.9, 0.75, 0.8);
+        addHeadPart(tail);
+      }
+      if (config.gear.helmet === 'mtb' || config.gear.helmet === 'road') {
+        const peak = new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.014, 0.14, 2, 0.006), materials.helmet);
+        peak.position.set(headCenter.x + helmetR * fs[0] * 0.95, headCenter.y + helmetR * fs[1] * 0.42, headCenter.z);
+        peak.rotation.z = 0.12;
+        addHeadPart(peak);
+      }
+      // 涂装联动装饰条（骑行服 usePaintLink 时取 accent 色）。
+      const stripe = new THREE.Mesh(new RoundedBoxGeometry(helmetR * 1.4, 0.018, 0.02, 2, 0.004), materials.jerseyAccent);
+      stripe.position.set(headCenter.x, headCenter.y + helmetR * fs[1] * 0.92, headCenter.z);
+      addHeadPart(stripe);
+    }
+
+    // 头部锚点（供视角/照片生成等 P1 消费）。
+    const headAnchor = new THREE.Object3D();
+    headAnchor.position.copy(headCenter);
+    headAnchor.name = 'rider-head-anchor';
+    group.add(headAnchor);
+    riderHeadAnchor = headAnchor;
+    riderHeadParts = headParts;
+    applyRiderHeadVisibility();
+
+    riderGroup = group;
+    group.visible = rideOn;
+    bike.add(group);
+    dirty = true;
+  }
+
+  function setRiderAvatar(config?: AvatarConfig | null): void {
+    riderConfig = config ? normalizeAvatarConfig(config) : makeAvatarConfig('logan-club');
+    buildRider();
+  }
+
+  function getRiderAnchor(name: RiderAnchorName): RiderAnchor | null {
+    if (name !== 'head' || !riderHeadAnchor) return null;
+    return riderHeadAnchor as unknown as RiderAnchor;
+  }
+
+  function applyRiderHeadVisibility(): void {
+    const hidden = rideOn && rideCamMode === 'firstPerson';
+    for (const part of riderHeadParts) part.visible = !hidden;
+  }
+
+  /** 姿态解析：pref override，否则 auto（速度 >38km/h 自动切 drops）。 */
+  function resolveRidePosture(): 'hoods' | 'drops' {
+    const pref = riderPrefs.posture;
+    if (pref === 'hoods' || pref === 'drops') return pref;
+    return rideSpeed > RIDE_AUTO_DROPS_SPEED ? 'drops' : 'hoods';
+  }
+
+  /**
+   * 第一人称视点：绑定 getRiderAnchor('head') 世界变换，方向随 bike.quaternion
+   * （ride 模式 rotation.y=π/2，局部 +X 前向 → 世界 -Z），天然继承摇车/颠簸姿态。
+   * staticPose=true 时 bob 置零（供 0.8s 补间目标，抖动在补间结束后才叠加）。
+   * 返回该模式 FOV（sunny/dusk 72°，rain 68°）。
+   */
+  function computeFirstPersonPose(outPos: THREE.Vector3, outTarget: THREE.Vector3, gradeDeg: number, staticPose: boolean): number {
+    const posture = resolveRidePosture();
+    // AC-1.2：前向校准——视点水平落在 stemEnd ±0.06m 内（任意车架/身高）。
+    const frame = frameSpec(currentState.frameId);
+    const calibration = rideFirstPersonForwardCalibration(frame.headX, frame.seatX, riderConfig.body.heightCm);
+    const offset = rideFirstPersonEyeOffset(posture, riderPrefs.handedness, calibration);
+    const forward = new THREE.Vector3(1, 0, 0).applyQuaternion(bike.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(bike.quaternion);
+    const sideVec = new THREE.Vector3(0, 0, offset.side).applyQuaternion(bike.quaternion);
+    const headWorld = new THREE.Vector3();
+    const anchor = getRiderAnchor('head');
+    if (anchor) anchor.getWorldPosition(headWorld);
+    else headWorld.set(0, 1.5, -0.55); // 骑手缺失时的兜底视点（把位上方）
+    outPos.copy(headWorld)
+      .addScaledVector(forward, offset.forward)
+      .addScaledVector(up, offset.up)
+      .addScaledVector(sideVec, 1);
+    const swayFactor = rideSwayInput ? 3 : 1;
+    const pitchDeg = rideFirstPersonPitchDeg(gradeDeg, rideSway, Math.sin(pedalAngle), staticPose ? 0 : swayFactor, rideWeather === 'rain', reducedMotion || staticPose);
+    const dirWorld = new THREE.Vector3(1, Math.tan(THREE.MathUtils.degToRad(pitchDeg)), 0).normalize().applyQuaternion(bike.quaternion);
+    outTarget.copy(outPos).addScaledVector(dirWorld, 1.5);
+    return rideWeather === 'rain' ? RIDE_FIRSTPERSON_FOV_RAIN : RIDE_FIRSTPERSON_FOV;
+  }
+
+  function setRiderPrefs(prefs: RiderViewPrefs): void {
+    riderPrefs = {
+      handedness: prefs?.handedness === 'left' ? 'left' : 'right',
+      posture: prefs?.posture === 'hoods' || prefs?.posture === 'drops' ? prefs.posture : 'auto',
+      defaultCamera: (RIDE_CAMERA_MODES as readonly string[]).includes(prefs?.defaultCamera as string)
+        ? prefs.defaultCamera
+        : 'follow',
+    };
+    dirty = true;
   }
 
   function applyPaint(paintConfig: PaintConfig): void {
@@ -1786,13 +2483,26 @@ export function createBikeScene(): BikeController {
     }
     lastPaintMaterial = paintConfig.material;
     lastPaintFinish = paintConfig.finish;
+    // 骑手骑行服联动当前涂装（规格 A-3：jersey.usePaintLink）。
+    if (riderMaterials && riderConfig.gear.jersey.usePaintLink) {
+      riderMaterials.jersey.color.set(normalizeHex(paintConfig.primary, '#e9e7e2'));
+      riderMaterials.jerseyAccent.color.set(normalizeHex(paintConfig.accent, '#c8102e'));
+    }
   }
 
   function rebuildIfNeeded(state: BuildState): void {
     let changed = false;
+    // F-NEW-011 座舱配件变化：仅重建 cockpit 组（车把/码表架/码表），不影响车架/轮组/传动与骑行逻辑。
+    const accessoryChanged =
+      (state.handlebarId ?? null) !== (currentState.handlebarId ?? null) ||
+      (state.computerId ?? null) !== (currentState.computerId ?? null) ||
+      (state.mountId ?? null) !== (currentState.mountId ?? null);
     if (state.frameId !== currentState.frameId) {
       buildFrame(state.frameId);
-      buildCockpit(state.frameId);
+      buildCockpit(state.frameId, state);
+      changed = true;
+    } else if (accessoryChanged) {
+      buildCockpit(state.frameId, state);
       changed = true;
     }
     if (state.frontWheelId !== currentState.frontWheelId) {
@@ -1960,6 +2670,8 @@ export function createBikeScene(): BikeController {
     const changed = mode !== nextMode;
     mode = nextMode;
     applyExplodeTargets();
+    // 离开骑手机位预设时恢复默认可见性（影棚隐藏 / 骑行显示）；爆炸视图不含人物。
+    if (riderGroup && !rideOn) riderGroup.visible = false;
     if (!changed) return;
     if (nextMode === 'detail') {
       tweenCamera(new THREE.Vector3(0.2, 0.8, 2.0), new THREE.Vector3(-0.45, 0.5, 0.08));
@@ -1970,16 +2682,30 @@ export function createBikeScene(): BikeController {
     }
   }
 
-  function focus(part: FocusPart): void {
+  /** 摄影棚聚焦：车体五组（原 focus 语义）+ 人物四机位（AC-V.1/V.2，经 focusStudio 暴露）。 */
+  function focus(part: StudioFocusPart): void {
     if (disposed) return;
-    const presets: Record<FocusPart, { position: THREE.Vector3; target: THREE.Vector3 }> = {
+    const presets: Record<StudioFocusPart, { position: THREE.Vector3; target: THREE.Vector3 }> = {
       frame: { position: new THREE.Vector3(2.8, 1.8, 4.2), target: new THREE.Vector3(0, 0.9, 0) },
       frontWheel: { position: new THREE.Vector3(1.9, 1.2, 2.4), target: FRONT_AXLE.clone() },
       rearWheel: { position: new THREE.Vector3(-0.2, 1.2, 2.4), target: REAR_AXLE.clone() },
       drivetrain: { position: new THREE.Vector3(0.2, 0.8, 2.0), target: new THREE.Vector3(-0.45, 0.5, 0.08) },
       cockpit: { position: new THREE.Vector3(1.6, 1.8, 2.2), target: new THREE.Vector3(0.55, 1.3, 0) },
+      // 摄影棚人物展示机位（需求7 §2.5，AC-V.1/V.2）。
+      riderFull: { position: new THREE.Vector3(2.6, 1.7, 3.4), target: new THREE.Vector3(0, 1.0, 0) },
+      riderFace: { position: new THREE.Vector3(0.9, 1.62, 1.5), target: new THREE.Vector3(0, 1.55, 0) },
+      riderLeg: { position: new THREE.Vector3(1.3, 0.7, 1.9), target: new THREE.Vector3(-0.3, 0.75, 0) },
+      riderOnBike: { position: new THREE.Vector3(2.2, 1.5, 2.8), target: new THREE.Vector3(0, 1.05, 0) },
     };
     const preset = presets[part];
+    // 人物机位在影棚下临时显示骑手（爆炸视图除外）；其他机位恢复默认可见性。
+    const isRiderPreset = part === 'riderFull' || part === 'riderFace' || part === 'riderLeg' || part === 'riderOnBike';
+    if (isRiderPreset) {
+      if (!riderGroup) buildRider();
+      if (riderGroup) riderGroup.visible = mode !== 'exploded';
+    } else if (riderGroup && !rideOn) {
+      riderGroup.visible = false;
+    }
     const target = preset.target.clone();
     if (mode === 'exploded' && part !== 'frame') {
       const assembly = assemblies.find((item) =>
@@ -2007,9 +2733,9 @@ export function createBikeScene(): BikeController {
       return seed / 4294967296;
     };
     roadTextures = makeAsphaltTextures();
-    roadTextures.map.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
-    roadTextures.roughnessMap.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
-    roadTextures.normalMap.anisotropy = Math.max(8, renderer.capabilities.getMaxAnisotropy());
+    roadTextures.map.anisotropy = maxAnisotropy;
+    roadTextures.roughnessMap.anisotropy = maxAnisotropy;
+    roadTextures.normalMap.anisotropy = maxAnisotropy;
     const asphalt = new THREE.Mesh(
       new THREE.PlaneGeometry(8, 300),
       new THREE.MeshStandardMaterial({
@@ -2116,6 +2842,8 @@ export function createBikeScene(): BikeController {
       studioCamPos.copy(camera.position);
       studioCamTarget.copy(controls.target);
       if (roadGroup) roadGroup.visible = true;
+      if (!riderGroup) buildRider();
+      else riderGroup.visible = true;
       floor.visible = false;
       shadowCatcher.visible = false;
       contact.visible = false;
@@ -2140,13 +2868,21 @@ export function createBikeScene(): BikeController {
       rideSway = 0;
       pedalAngle = 0;
       wheelAngle = 0;
+      rideSwayInput = false;
+      rideCamTween = null;
+      overtakeTween = null;
+      overtakeCooldown = 0;
+      rideWasDrafting = false;
+      rideCamMode = 'follow';
       lastTelemetry = emptyTelemetry();
       rideCamPos.set(-2.7, 1.6, 4.4);
       rideCamTarget.set(0, 0.62, -0.6);
       camera.position.copy(rideCamPos);
       controls.target.copy(rideCamTarget);
+      applyRiderHeadVisibility();
     } else {
       if (roadGroup) roadGroup.visible = false;
+      if (riderGroup) riderGroup.visible = false;
       key.color.setHex(0xffffff);
       floor.visible = true;
       shadowCatcher.visible = true;
@@ -2173,13 +2909,74 @@ export function createBikeScene(): BikeController {
       weatherTween = null;
       camera.position.copy(studioCamPos);
       controls.target.copy(studioCamTarget);
+      camera.fov = RIDE_STUDIO_FOV;
+      camera.updateProjectionMatrix();
+      applyRiderHeadVisibility();
       controls.update();
     }
     dirty = true;
   }
 
   function setRideCamera(i: number): void {
-    rideCam = ((Math.round(i) % 2) + 2) % 2;
+    setRideCameraMode(rideCameraModeFromIndex(i));
+  }
+
+  /** 当前组套 vmax（随气动值），供 rideTick 与 setRideCameraMode 共用（AC-3.2）。 */
+  function currentVmax(): number {
+    const spec = rideSpec(currentState.groupsetId);
+    const aeroNorm = clamp((rideAero - 70) / 30, 0, 1);
+    return spec.vmax * (0.9 + aeroNorm * 0.2);
+  }
+
+  /**
+   * 需求7 首选入口：三态骑行相机切换。
+   * ride 模式下 0.8s smoothstep 补间（位置+target+FOV 同插值），reducedMotion 硬切；
+   * 补间期间再次切换从当前插值位置重新起算（fromPos = camera.position）。
+   */
+  function setRideCameraMode(mode: RideCameraMode): void {
+    if (disposed) return;
+    if (!(RIDE_CAMERA_MODES as readonly string[]).includes(mode)) return;
+    if (mode === rideCamMode) return;
+    rideCamMode = mode;
+    rideCamTween = null;
+    // 视角切换打断超车镜头；置冷却防止松手后立即连环触发（AC-3.4）。
+    if (overtakeTween) {
+      overtakeTween = null;
+      overtakeCooldown = RIDE_OVERTAKE_COOLDOWN;
+    }
+    applyRiderHeadVisibility();
+    if (rideOn) {
+      const toPos = new THREE.Vector3();
+      const toTarget = new THREE.Vector3();
+      let toFov = RIDE_STUDIO_FOV;
+      if (mode === 'follow') {
+        toPos.set(-2.7, 1.6, 4.4);
+        toTarget.set(0, 0.62, -0.6);
+        toFov = rideFollowFov(rideSpeed, currentVmax());
+      } else if (mode === 'front') {
+        toPos.set(3.8, 1.35, 1.4);
+        toTarget.set(0, 0.7, 0);
+      } else {
+        toFov = computeFirstPersonPose(toPos, toTarget, 0, true);
+      }
+      if (reducedMotion) {
+        camera.position.copy(toPos);
+        controls.target.copy(toTarget);
+        camera.fov = toFov;
+        camera.updateProjectionMatrix();
+      } else {
+        rideCamTween = {
+          fromPos: camera.position.clone(),
+          toPos,
+          fromTarget: controls.target.clone(),
+          toTarget,
+          fromFov: camera.fov,
+          toFov,
+          elapsed: 0,
+          duration: RIDE_CAMERA_TWEEN_DURATION,
+        };
+      }
+    }
     dirty = true;
   }
 
@@ -2194,11 +2991,14 @@ export function createBikeScene(): BikeController {
     const step = clamp(dt, 0, 0.08);
     const spec = rideSpec(currentState.groupsetId);
     const aeroNorm = clamp((rideAero - 70) / 30, 0, 1);
-    const vmax = spec.vmax * (0.9 + aeroNorm * 0.2);
+    const vmax = currentVmax();
     const acc = spec.acc * (0.9 + aeroNorm * 0.2);
     rideT += step;
     const accelInput = input.throttle ? acc * 9.5 * (1 - rideSpeed / vmax) : 0;
-    rideSpeed += (accelInput - (input.brake ? 16 : 0) - (input.throttle ? 0 : 1.1)) * step;
+    // F-NEW-006：雨夜制动减速度 /1.3（制动距离 ×1.3）；高侧风横向扰动见下。
+    const wheelCrosswind = WHEELSETS.find((w) => w.id === currentState.frontWheelId)?.crosswind ?? '中';
+    const weatherPhysics = computeWeatherPhysics(rideSpeed, wheelCrosswind, rideWeather, rideT, reducedMotion);
+    rideSpeed += (accelInput - (input.brake ? 16 * weatherPhysics.brakeFactor : 0) - (input.throttle ? 0 : 1.1)) * step;
     rideSpeed = clamp(rideSpeed, 0, vmax);
     rideDist += (rideSpeed / 3600) * step;
     rideEnergy = Math.max(5, rideEnergy - step * (input.throttle ? 0.5 : 0.25));
@@ -2212,19 +3012,83 @@ export function createBikeScene(): BikeController {
     pedalAngle += move * 2.4;
     chainringMeshes.forEach((ring) => { ring.rotation.z = -pedalAngle; });
     rideSway += step * (v > 1 ? 4 : 0);
+    rideSwayInput = input.sway;
     const swayAmp = (input.sway ? 0.07 : 0.016) * (reducedMotion ? 0.3 : 1);
     bike.rotation.x = Math.sin(rideSway) * swayAmp;
     bike.position.y = Math.abs(Math.sin(rideSway * 2)) * 0.004;
-    if (rideCam === 0) {
+    // F-NEW-006：前轮 crosswind=高 且 v>40 时横向偏移（≤0.3m，reducedMotion 不动）。
+    bike.position.z = weatherPhysics.lateralOffset;
+    const gradeDeg = Math.round(Math.sin(rideT * 0.05) * 2);
+    let targetFov = RIDE_STUDIO_FOV;
+    if (rideCamMode === 'follow') {
       rideCamPos.set(-2.7, 1.6, 4.4);
+      // AC-3.3：跟随镜头随摇车同频侧向偏摆（≤0.3m，与车体 sway 同源 sin(rideSway)）。
+      const cameraSwayAmp = (input.sway ? 0.22 : 0.05) * (reducedMotion ? 0.3 : 1);
+      rideCamPos.x += Math.sin(rideSway) * cameraSwayAmp;
       rideCamTarget.set(0, 0.62, -0.6);
-    } else {
+      // AC-3.2：跟随视角 FOV 随速度连续过渡 40→52°。
+      targetFov = rideFollowFov(v, vmax);
+    } else if (rideCamMode === 'front') {
       rideCamPos.set(3.8, 1.35, 1.4);
       rideCamTarget.set(0, 0.7, 0);
+    } else {
+      // 第一人称：每帧绑定骑手头部锚点世界变换（含俯仰抖动；补间结束后才叠加）。
+      targetFov = computeFirstPersonPose(rideCamPos, rideCamTarget, gradeDeg, false);
     }
-    const follow = reducedMotion ? 1 : 1 - Math.exp(-step * 4);
-    camera.position.lerp(rideCamPos, follow);
-    controls.target.lerp(rideCamTarget, follow);
+    // AC-3.4：超车镜头触发——脱离跟车（上帧跟车、本帧加速）且速度 >35km/h；
+    // 跟随模式专属、补间期间不触发、20s 冷却、reducedMotion 完全禁用。
+    overtakeCooldown = Math.max(0, overtakeCooldown - step);
+    if (
+      rideCamMode === 'follow' && !reducedMotion && !rideCamTween && !overtakeTween &&
+      overtakeCooldown <= 0 && rideWasDrafting && v > RIDE_OVERTAKE_MIN_SPEED && input.throttle
+    ) {
+      overtakeTween = { elapsed: 0 };
+      camera.position.set(RIDE_OVERTAKE_POS.x, RIDE_OVERTAKE_POS.y, RIDE_OVERTAKE_POS.z);
+    }
+    // 上帧「跟车中」快照：v>20 且未加速（下帧作为触发判据）。
+    rideWasDrafting = !input.throttle && v > 20;
+    if (rideCamTween) {
+      // 0.8s smoothstep：位置、target 与 FOV 共用同一 t（规格 AC-S.1/S.2）。
+      const tween = rideCamTween;
+      tween.elapsed += step;
+      const t = clamp(tween.elapsed / tween.duration, 0, 1);
+      const eased = t * t * (3 - 2 * t);
+      camera.position.lerpVectors(tween.fromPos, tween.toPos, eased);
+      controls.target.lerpVectors(tween.fromTarget, tween.toTarget, eased);
+      camera.fov = tween.fromFov + (tween.toFov - tween.fromFov) * eased;
+      camera.updateProjectionMatrix();
+      if (t >= 1) rideCamTween = null;
+    } else if (rideCamMode === 'firstPerson') {
+      camera.position.copy(rideCamPos);
+      controls.target.copy(rideCamTarget);
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    } else {
+      const follow = reducedMotion ? 1 : 1 - Math.exp(-step * 4);
+      if (overtakeTween && rideCamMode === 'follow') {
+        // 超车回位：1.2s smoothstep 从超车机位回到常规跟拍位（target 正常跟随）。
+        overtakeTween.elapsed += step;
+        const t = clamp(overtakeTween.elapsed / RIDE_OVERTAKE_DURATION, 0, 1);
+        camera.position.lerpVectors(
+          new THREE.Vector3(RIDE_OVERTAKE_POS.x, RIDE_OVERTAKE_POS.y, RIDE_OVERTAKE_POS.z),
+          rideCamPos,
+          rideOvertakeReturnFactor(t),
+        );
+        if (t >= 1) {
+          overtakeTween = null;
+          overtakeCooldown = RIDE_OVERTAKE_COOLDOWN;
+        }
+      } else {
+        camera.position.lerp(rideCamPos, follow);
+      }
+      controls.target.lerp(rideCamTarget, follow);
+      // FOV 向目标阻尼收敛（速度自适应 40→52；front 40），连续无单帧跳变。
+      if (Math.abs(camera.fov - targetFov) > 0.01) {
+        camera.fov += (targetFov - camera.fov) * follow;
+        if (Math.abs(camera.fov - targetFov) <= 0.01) camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
+    }
     lastTelemetry = {
       speed: v,
       cadence: Math.round(v * 1.85),
@@ -2237,8 +3101,8 @@ export function createBikeScene(): BikeController {
       state: input.sway ? '摇 车' : v > 35 ? '领 骑' : v > 1 ? '巡 航' : '准 备',
       rank: v > 40 ? 1 : v > 32 ? 2 : v > 24 ? 4 : v > 12 ? 6 : v > 1 ? 9 : 12,
       riders: 12,
-      grade: Math.round(Math.sin(rideT * 0.05) * 2),
-      camera: rideCam,
+      grade: gradeDeg,
+      camera: rideCameraModeIndex(rideCamMode),
       drafting: v > 20,
     };
     dirty = true;
@@ -2312,7 +3176,7 @@ export function createBikeScene(): BikeController {
   buildWheel(frontWheelGroup, currentState.frontWheelId);
   buildWheel(rearWheelGroup, currentState.rearWheelId);
   buildDrivetrain(currentState.groupsetId);
-  buildCockpit(currentState.frameId);
+  buildCockpit(currentState.frameId, currentState);
   applyPaint(currentState.paint);
   lastPaintSignature = paintSignature(currentState.paint);
   rideAero = computeSummary(currentState).attributes.aero;
@@ -2330,5 +3194,5 @@ export function createBikeScene(): BikeController {
     dirty = true;
   }, 0);
 
-  return { mount, update, setViewMode, focus, setAutoRotate, resize, snapshot, getCanvas, dispose, setRideMode, rideTick, setRideWeather, setRideCamera };
+  return { mount, update, setViewMode, focus, focusStudio: focus, setAutoRotate, resize, snapshot, getCanvas, dispose, setRideMode, rideTick, setRideWeather, setRideCamera, setRideCameraMode, setRiderAvatar, getRiderAnchor, setRiderPrefs };
 }

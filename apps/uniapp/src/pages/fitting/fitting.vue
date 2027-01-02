@@ -79,9 +79,6 @@
           >
             <text class="seg-text">{{ CATEGORY_LABELS[c] }}</text>
           </view>
-          <view v-for="p in PLACEHOLDER_CATEGORIES" :key="p" class="seg-item disabled">
-            <text class="seg-text">{{ p }} · 后续开放</text>
-          </view>
         </view>
       </view>
 
@@ -112,7 +109,8 @@
                 <view class="rim-bar" :style="{ height: rimBarHeight(item.depth) }" />
               </view>
               <text class="fit-card-sub">{{ item.sub }}</text>
-              <text class="fit-card-price">¥ {{ item.price.toLocaleString('zh-CN') }}</text>
+              <text v-if="item.price !== null" class="fit-card-price">¥ {{ item.price.toLocaleString('zh-CN') }}</text>
+              <text v-else class="fit-card-price">未装 · 不选装</text>
             </view>
           </view>
         </view>
@@ -172,8 +170,17 @@ import { computeSummary } from '../../lib/store';
 import {
   ATTRIBUTE_KEYS,
   ATTRIBUTE_LABELS,
+  COMPUTERS,
+  COMPUTER_SCREEN_LABELS,
   FRAMES,
   GROUPSETS,
+  HANDLEBARS,
+  HANDLEBAR_SHAPE_LABELS,
+  MOUNTS,
+  MOUNT_STYLE_LABELS,
+  findComputer,
+  findHandlebar,
+  findMount,
   WHEELSETS
 } from '../../lib/catalog';
 import { WEATHERS, WEATHER_LABELS, rideWeather, setRideWeather } from '../../lib/rideEnv';
@@ -186,10 +193,19 @@ const FIT_MODES = ['all', 'front', 'rear'] as const;
 type FitMode = (typeof FIT_MODES)[number];
 const FIT_MODE_LABELS: Record<FitMode, string> = { all: '整套', front: '仅前轮', rear: '仅后轮' };
 
-const CATEGORIES = ['complete', 'wheels', 'groupset'] as const;
+// F-NEW-011：试装分类新增车把 / 码表 / 码表架三类真实分类（替换旧占位）。
+const CATEGORIES = ['complete', 'wheels', 'groupset', 'handlebar', 'computer', 'mount'] as const;
 type FitCategory = (typeof CATEGORIES)[number];
-const CATEGORY_LABELS: Record<FitCategory, string> = { complete: '整车', wheels: '轮组', groupset: '套件' };
-const PLACEHOLDER_CATEGORIES = ['车把', '码表', '码表架'];
+const CATEGORY_LABELS: Record<FitCategory, string> = {
+  complete: '整车',
+  wheels: '轮组',
+  groupset: '套件',
+  handlebar: '车把',
+  computer: '码表',
+  mount: '码表架'
+};
+/** 座舱配件卡带里「未装」卡片的占位 id（不会与目录 id 冲突）。 */
+const NONE_ID = 'none';
 
 const weather = rideWeather;
 const fitMode = ref<FitMode>('all');
@@ -226,7 +242,8 @@ interface CarouselItem {
   id: string;
   name: string;
   sub: string;
-  price: number;
+  /** null = 未装（不选装），不显示价格。 */
+  price: number | null;
   depth: number | null;
   selected: boolean;
 }
@@ -252,6 +269,66 @@ const carouselItems = computed<CarouselItem[]>(() => {
       selected: state.value.groupsetId === group.id
     }));
   }
+  if (fitCategory.value === 'handlebar') {
+    return [
+      {
+        id: NONE_ID,
+        name: '未装',
+        sub: '不选装车把 · 保留原厂弯把',
+        price: null,
+        depth: null,
+        selected: !state.value.handlebarId
+      },
+      ...HANDLEBARS.map((bar) => ({
+        id: bar.id,
+        name: bar.name,
+        sub: `${HANDLEBAR_SHAPE_LABELS[bar.shape]} · 把宽 ${bar.width}mm · 前伸 ${bar.reach}mm · 落差 ${bar.drop}mm · ${bar.weight}g`,
+        price: bar.price,
+        depth: null,
+        selected: state.value.handlebarId === bar.id
+      }))
+    ];
+  }
+  if (fitCategory.value === 'computer') {
+    return [
+      {
+        id: NONE_ID,
+        name: '未装',
+        sub: '不选装码表 · 把上不留码表机身',
+        price: null,
+        depth: null,
+        selected: !state.value.computerId
+      },
+      ...COMPUTERS.map((computer) => ({
+        id: computer.id,
+        name: computer.name,
+        sub: `${COMPUTER_SCREEN_LABELS[computer.screen]} ${computer.screenSize}″ · ${computer.gnss} · 续航 ${computer.batteryHours}h · ${computer.weight}g`,
+        price: computer.price,
+        depth: null,
+        selected: state.value.computerId === computer.id
+      }))
+    ];
+  }
+  if (fitCategory.value === 'mount') {
+    return [
+      {
+        id: NONE_ID,
+        name: '未装',
+        sub: '不选装码表架 · 仅保留把立',
+        price: null,
+        depth: null,
+        selected: !state.value.mountId
+      },
+      ...MOUNTS.map((mount) => ({
+        id: mount.id,
+        name: mount.name,
+        sub: `${MOUNT_STYLE_LABELS[mount.style]} · 夹径 ${mount.clampDiameter}mm · 长度 ${mount.length}mm · ${mount.weight}g`,
+        price: mount.price,
+        depth: null,
+        selected: state.value.mountId === mount.id
+      }))
+    ];
+  }
   return WHEELSETS.map((wheel) => ({
     id: wheel.id,
     name: `${wheel.brand} ${wheel.model}`,
@@ -270,18 +347,26 @@ const carouselTitle = computed(() => `配件卡带（${CATEGORY_LABELS[fitCatego
 const configLines = computed(() => {
   const s = summary.value;
   const crosswindWheel = fitMode.value === 'rear' ? s.rearWheel : s.frontWheel;
+  // F-NEW-011 座舱配件当前状态（未装显示「未装」；配件不参与属性/重量/价格公式，仅展示）
+  const cur = state.value;
   return [
     { testid: 'frame', label: '车架', value: `${s.frame.brand} ${s.frame.name}` },
     { testid: 'groupset', label: '套件', value: s.groupset.name },
     { testid: 'front-wheel', label: '前轮', value: `${s.frontWheel.brand} ${s.frontWheel.model}` },
     { testid: 'rear-wheel', label: '后轮', value: `${s.rearWheel.brand} ${s.rearWheel.model}` },
-    { testid: 'crosswind', label: '侧风稳定性', value: crosswindWheel.crosswind }
+    { testid: 'crosswind', label: '侧风稳定性', value: crosswindWheel.crosswind },
+    { testid: 'handlebar', label: '车把', value: findHandlebar(cur.handlebarId)?.name ?? '未装' },
+    { testid: 'computer', label: '码表', value: findComputer(cur.computerId)?.name ?? '未装' },
+    { testid: 'mount', label: '码表架', value: findMount(cur.mountId)?.name ?? '未装' }
   ];
 });
 
 const fittingLabel = computed(() => {
   if (fitCategory.value === 'complete') return '整车车架试装';
   if (fitCategory.value === 'groupset') return '传动套件试装';
+  if (fitCategory.value === 'handlebar') return '车把试装';
+  if (fitCategory.value === 'computer') return '码表试装';
+  if (fitCategory.value === 'mount') return '码表架试装';
   if (fitMode.value === 'front') return '前轮试装';
   if (fitMode.value === 'rear') return '后轮试装';
   return '整套轮组试装';
@@ -314,6 +399,19 @@ function onPick(item: CarouselItem): void {
   }
   if (fitCategory.value === 'groupset') {
     appStore.setGroupSet(item.id);
+    return;
+  }
+  // F-NEW-011：座舱配件三类 —— 选「未装」传 null 清空；其余写对应类别（appStore 自动通知 3D 重绘）
+  if (fitCategory.value === 'handlebar') {
+    appStore.setAccessory('handlebar', item.id === NONE_ID ? null : item.id);
+    return;
+  }
+  if (fitCategory.value === 'computer') {
+    appStore.setAccessory('computer', item.id === NONE_ID ? null : item.id);
+    return;
+  }
+  if (fitCategory.value === 'mount') {
+    appStore.setAccessory('mount', item.id === NONE_ID ? null : item.id);
     return;
   }
   // F-FITTING-002：整套模式同时写前后轮，否则写对应轴
@@ -351,6 +449,10 @@ function cancelFitting(): void {
   appStore.setWheel('rear', snap.rearWheelId);
   appStore.setGroupSet(snap.groupsetId);
   appStore.setPaint({ ...snap.paint });
+  // F-NEW-011 座舱配件一并恢复到快照（未装 → null 清空）
+  appStore.setAccessory('handlebar', snap.handlebarId ?? null);
+  appStore.setAccessory('computer', snap.computerId ?? null);
+  appStore.setAccessory('mount', snap.mountId ?? null);
   showToast('已取消试装，配置已恢复', 'info');
 }
 

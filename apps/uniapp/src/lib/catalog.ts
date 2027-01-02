@@ -1,12 +1,20 @@
 // ported from ../../src/catalog.ts — 契约、数据与口径逐字保持不变（uni-app H5 适配仅调整 import 位置，未改动任何逻辑）
+// 单一事实源目录数据；uni-app 移植副本 apps/uniapp/src/lib/catalog.ts 与本文件除首行外逐字一致。
 import type {
   AttributeKey,
   Attributes,
   Axle,
   BuildState,
+  CockpitAccessoryKind,
+  ComputerModel,
+  ComputerScreen,
   FocusPart,
   FrameModel,
   GroupSet,
+  HandlebarModel,
+  HandlebarShape,
+  MountModel,
+  MountStyle,
   PaintConfig,
   PaintFinish,
   PaintMaterial,
@@ -491,3 +499,133 @@ export const FOCUS_PART_LABELS: Record<FocusPart, string> = {
 export const ATTRIBUTE_KEYS: AttributeKey[] = ['aero', 'lightweight', 'stiffness', 'handling', 'comfort'];
 
 export type { Attributes };
+
+// ───────────── F-NEW-011 座舱配件（车把 / 码表 / 码表架）─────────────
+// 工程示意数据：数值为合理量级的示意规格，不代表任何现实品牌型号的真值；
+// 与 FRAMES/WHEELSETS/GROUPSETS 一样只作为试装展示与分享编码的来源，不参与属性公式。
+
+export const HANDLEBARS: HandlebarModel[] = [
+  {
+    id: 'compact',
+    name: '紧凑弯把',
+    shape: 'compact',
+    width: 400,
+    reach: 75,
+    drop: 125,
+    material: '铝合金（示意）',
+    weight: 275,
+    price: 199,
+    note: '工程示意：短前伸、短落差，偏舒适与通勤骑姿'
+  },
+  {
+    id: 'aero',
+    name: '气动弯把',
+    shape: 'aero',
+    width: 420,
+    reach: 85,
+    drop: 130,
+    material: '碳纤维（示意）',
+    weight: 205,
+    price: 899,
+    note: '工程示意：扁上把截面带导线槽，偏气动姿态'
+  }
+];
+
+export const COMPUTERS: ComputerModel[] = [
+  {
+    id: 'basic',
+    name: '码表基础款',
+    screen: 'mono',
+    screenSize: 2.4,
+    gnss: 'GPS',
+    batteryHours: 20,
+    weight: 65,
+    price: 299,
+    note: '工程示意：单色屏，速度/里程/计时等基础数据'
+  },
+  {
+    id: 'gps-pro',
+    name: 'GPS 专业码表',
+    screen: 'gps-color',
+    screenSize: 3.2,
+    gnss: 'GPS + 北斗 + GLONASS（示意）',
+    batteryHours: 35,
+    weight: 88,
+    price: 1299,
+    note: '工程示意：彩色屏，导航与训练数据'
+  }
+];
+
+export const MOUNTS: MountModel[] = [
+  {
+    id: 'out-front',
+    name: '前置延伸码表架',
+    style: 'out-front',
+    clampDiameter: 31.8,
+    length: 95,
+    material: '工程塑料（示意）',
+    weight: 32,
+    price: 69,
+    note: '工程示意：码表前伸至把横前方，视线更平'
+  },
+  {
+    id: 'stem-mount',
+    name: '把立直装码表架',
+    style: 'stem-mount',
+    clampDiameter: 31.8,
+    length: 60,
+    material: '铝合金（示意）',
+    weight: 28,
+    price: 99,
+    note: '工程示意：把立顶盖直装，机身更贴近把立'
+  }
+];
+
+/** 座舱配件类别中文标签。 */
+export const COCKPIT_ACCESSORY_LABELS: Record<CockpitAccessoryKind, string> = {
+  handlebar: '车把',
+  computer: '码表',
+  mount: '码表架'
+};
+
+export const HANDLEBAR_SHAPE_LABELS: Record<HandlebarShape, string> = {
+  compact: '紧凑弯把',
+  aero: '气动弯把'
+};
+
+export const COMPUTER_SCREEN_LABELS: Record<ComputerScreen, string> = {
+  mono: '单色屏',
+  color: '彩色屏',
+  'gps-color': '彩色导航屏'
+};
+
+export const MOUNT_STYLE_LABELS: Record<MountStyle, string> = {
+  'out-front': '前置延伸',
+  'stem-mount': '把立直装'
+};
+
+/** 按 id 查车把（未装 / 未知 id 返回 undefined）。 */
+export function findHandlebar(id: string | null | undefined): HandlebarModel | undefined {
+  if (!id) return undefined;
+  return HANDLEBARS.find(item => item.id === id);
+}
+
+/** 按 id 查码表（未装 / 未知 id 返回 undefined）。 */
+export function findComputer(id: string | null | undefined): ComputerModel | undefined {
+  if (!id) return undefined;
+  return COMPUTERS.find(item => item.id === id);
+}
+
+/** 按 id 查码表架（未装 / 未知 id 返回 undefined）。 */
+export function findMount(id: string | null | undefined): MountModel | undefined {
+  if (!id) return undefined;
+  return MOUNTS.find(item => item.id === id);
+}
+
+/** 类别 → 目录成员校验（用于 store / share 容错）。 */
+export function isKnownAccessoryId(kind: CockpitAccessoryKind, id: string | null | undefined): boolean {
+  if (!id) return false;
+  if (kind === 'handlebar') return HANDLEBARS.some(item => item.id === id);
+  if (kind === 'computer') return COMPUTERS.some(item => item.id === id);
+  return MOUNTS.some(item => item.id === id);
+}

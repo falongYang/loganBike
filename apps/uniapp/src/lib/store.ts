@@ -4,6 +4,7 @@ import {
   DEFAULT_PAINT,
   FRAMES,
   GROUPSETS,
+  isKnownAccessoryId,
   WHEELSETS
 } from './catalog';
 import type {
@@ -13,6 +14,7 @@ import type {
   BikeStore,
   BuildState,
   BuildSummary,
+  CockpitAccessoryKind,
   FrameModel,
   GroupSet,
   PaintConfig,
@@ -53,6 +55,10 @@ function statesEqual(left: BuildState, right: BuildState): boolean {
     left.frontWheelId === right.frontWheelId &&
     left.rearWheelId === right.rearWheelId &&
     left.groupsetId === right.groupsetId &&
+    // F-NEW-011 座舱配件：undefined 与 null 均视为「未装」，不触发无意义通知/重建。
+    (left.handlebarId ?? null) === (right.handlebarId ?? null) &&
+    (left.computerId ?? null) === (right.computerId ?? null) &&
+    (left.mountId ?? null) === (right.mountId ?? null) &&
     PAINT_KEYS.every((key) => left.paint[key] === right.paint[key])
   );
 }
@@ -179,12 +185,18 @@ function isPaintConfig(value: unknown): value is PaintConfig {
 
 function isBuildState(value: unknown): value is BuildState {
   if (!isRecord(value)) return false;
+  // F-NEW-011：三个座舱配件字段可选；缺省/null = 未装；出现时必须是目录内有效 id。
+  const accessoryOk = (kind: CockpitAccessoryKind, raw: unknown): boolean =>
+    raw === undefined || raw === null || (typeof raw === 'string' && isKnownAccessoryId(kind, raw));
   return (
     FRAMES.some((item) => item.id === value.frameId) &&
     WHEELSETS.some((item) => item.id === value.frontWheelId) &&
     WHEELSETS.some((item) => item.id === value.rearWheelId) &&
     GROUPSETS.some((item) => item.id === value.groupsetId) &&
-    isPaintConfig(value.paint)
+    isPaintConfig(value.paint) &&
+    accessoryOk('handlebar', value.handlebarId) &&
+    accessoryOk('computer', value.computerId) &&
+    accessoryOk('mount', value.mountId)
   );
 }
 
@@ -296,6 +308,24 @@ export function createStore(): BikeStore {
       const paint = { ...state.paint, ...patch };
       if (PAINT_KEYS.every((key) => paint[key] === state.paint[key])) return;
       commit({ ...state, paint });
+    },
+
+    setAccessory(kind: CockpitAccessoryKind, id: string | null): void {
+      if (kind !== 'handlebar' && kind !== 'computer' && kind !== 'mount') return;
+      const next: BuildState = { ...state };
+      if (id == null || id === '') {
+        // 清空 = 未装：直接移除键，保持「缺省即未装」的形状。
+        if (kind === 'handlebar') delete next.handlebarId;
+        else if (kind === 'computer') delete next.computerId;
+        else delete next.mountId;
+        commit(next);
+        return;
+      }
+      if (typeof id !== 'string' || !isKnownAccessoryId(kind, id)) return;
+      if (kind === 'handlebar') next.handlebarId = id;
+      else if (kind === 'computer') next.computerId = id;
+      else next.mountId = id;
+      commit(next);
     },
 
     swapPrimarySecondary(): void {
