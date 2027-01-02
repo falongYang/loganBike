@@ -971,6 +971,39 @@ function makeBrushedRoughnessTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+function makeSparkleNormalTexture(): THREE.CanvasTexture {
+  // V2 metallic 闪点：程序化高频噪点法线（无外部资源），旋转视角时高光颗粒流动
+  const size = 256;
+  const entry = makeGrayCanvasTexture(size, size);
+  const texture = entry.texture;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  let seed = 97531;
+  const random = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const ctx = entry.context;
+  const image = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = (random() - 0.5) * 1.6;
+      const dy = (random() - 0.5) * 1.6;
+      const len = Math.hypot(dx, dy, 1);
+      const off = (y * size + x) * 4;
+      image.data[off] = Math.round(((dx / len) * 0.5 + 0.5) * 255);
+      image.data[off + 1] = Math.round(((dy / len) * 0.5 + 0.5) * 255);
+      image.data[off + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+      image.data[off + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  texture.needsUpdate = true;
+  texture.repeat.set(10, 10);
+  texture.anisotropy = 8;
+  return texture;
+}
+
 function makeCarbonTextures(): { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
   // 2x2 twill weave cells with diagonal gradients + fiber strands (spec 3.2 route B, group 3).
   const size = 512;
@@ -1217,6 +1250,8 @@ export function createBikeScene(): BikeController {
   const paintSurface = makePaintSurfaceMaps();
   paintSurface.bump.anisotropy = maxAnisotropy;
   paintSurface.roughness.anisotropy = maxAnisotropy;
+  const sparkleNormal = makeSparkleNormalTexture();
+  sparkleNormal.anisotropy = maxAnisotropy;
   const paintMaterial = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: paint.texture,
@@ -1428,7 +1463,7 @@ export function createBikeScene(): BikeController {
   > = {
     sunny: { bg: 0xa8c4d6, fogNear: 10, fogFar: 42, hemi: 0.9, keyColor: 0xffffff, key: 2.2, fill: 0.5, rim: 0.2, wind: 2.1 },
     dusk: { bg: 0x37264a, fogNear: 9, fogFar: 36, hemi: 0.55, keyColor: 0xffb36b, key: 1.7, fill: 0.3, rim: 0.5, wind: 1.4 },
-    rain: { bg: 0x5d6b74, fogNear: 7, fogFar: 26, hemi: 0.5, keyColor: 0xbcc8d6, key: 1.15, fill: 0.4, rim: 0.15, wind: 3.8 },
+    rain: { bg: 0x5d6b74, fogNear: 7, fogFar: 26, hemi: 0.55, keyColor: 0xbcc8d6, key: 0.7, fill: 0.45, rim: 0.12, wind: 3.8 },
   };
 
   interface WeatherTweenState {
@@ -2474,10 +2509,15 @@ export function createBikeScene(): BikeController {
     paintMaterial.sheen = finish === 'pearl' ? 0.6 : 0;
     paintMaterial.sheenRoughness = 0.3;
     paintMaterial.sheenColor.set(0xffffff);
-    paintMaterial.iridescence = paintConfig.material === 'chameleon' ? 1 : 0;
+    // V3 pearl：角度变色用低强度 iridescence（厚度带 200–380nm）+ sheen 边缘柔光
+    // V4 chameleon：厚度带放宽到 [200,700] 覆盖 ≥2 个色相区段
+    paintMaterial.iridescence = finish === 'pearl' ? 0.65 : paintConfig.material === 'chameleon' ? 1 : 0;
     paintMaterial.iridescenceIOR = 1.35;
-    paintMaterial.iridescenceThicknessRange = [120, 480];
-    paintMaterial.bumpScale = paintConfig.material === 'crackle' ? 0.012 : 0.0015;
+    paintMaterial.iridescenceThicknessRange = finish === 'pearl' ? [200, 380] : [200, 700];
+    paintMaterial.bumpScale = paintConfig.material === 'crackle' ? 0.02 : 0.0015;
+    // V2 metallic：程序化高频闪点法线贴图（无外部资源）
+    paintMaterial.normalMap = finish === 'metallic' ? sparkleNormal : null;
+    paintMaterial.normalScale.set(finish === 'metallic' ? 0.45 : 1, finish === 'metallic' ? 0.45 : 1);
     if (paintConfig.material !== lastPaintMaterial || paintConfig.finish !== lastPaintFinish) {
       paintMaterial.needsUpdate = true;
     }
@@ -2760,29 +2800,31 @@ export function createBikeScene(): BikeController {
     road.add(grass);
     // Road paint is a painted marking: flat instanced planes instead of thick slab
     // boxes (75 dashes still one draw call, 2 triangles each).
-    const dashGeo = new THREE.PlaneGeometry(0.09, 1.4);
+    // 现实还原规格 §3.3：虚线段长 2m、间隔 4m（周期 6m）、线宽 0.12m
+    const dashGeo = new THREE.PlaneGeometry(0.12, 2.0);
     dashGeo.rotateX(-Math.PI / 2);
     const dashMat = new THREE.MeshStandardMaterial({ color: 0xe5c53a, roughness: 0.7 });
-    // 75 dashes merged into one InstancedMesh: 75 draw calls -> 1 (audit T15).
-    const dashes = new THREE.InstancedMesh(dashGeo, dashMat, 75);
+    // 50 dashes merged into one InstancedMesh: 50 draw calls -> 1.
+    const dashes = new THREE.InstancedMesh(dashGeo, dashMat, 50);
     const dashMatrix = new THREE.Matrix4();
-    for (let i = 0; i < 75; i += 1) {
-      dashMatrix.makeTranslation(0, 0.003, -i * 4);
+    for (let i = 0; i < 50; i += 1) {
+      dashMatrix.makeTranslation(0, 0.003, -i * 6);
       dashes.setMatrixAt(i, dashMatrix);
     }
     dashes.instanceMatrix.needsUpdate = true;
     road.add(dashes);
-    const edgeGeo = new THREE.PlaneGeometry(0.1, 300);
+    // 现实还原规格 §3.3：两车道 7m（边缘线 ±3.5m）、边缘线宽 0.16m、路缘石高 0.12m
+    const edgeGeo = new THREE.PlaneGeometry(0.16, 300);
     edgeGeo.rotateX(-Math.PI / 2);
     const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f2, roughness: 0.8 });
-    const curbGeo = new RoundedBoxGeometry(0.18, 0.06, 300, 2, 0.012);
+    const curbGeo = new RoundedBoxGeometry(0.20, 0.12, 300, 2, 0.02);
     const curbMat = new THREE.MeshStandardMaterial({ color: 0x9a9a9c, roughness: 0.9 });
     for (const side of [-1, 1]) {
       const edge = new THREE.Mesh(edgeGeo, edgeMat);
-      edge.position.set(side * 2.4, 0.003, -80);
+      edge.position.set(side * 3.5, 0.003, -80);
       road.add(edge);
       const curb = new THREE.Mesh(curbGeo, curbMat);
-      curb.position.set(side * 2.62, 0.02, -80);
+      curb.position.set(side * 3.72, 0.06, -80);
       curb.receiveShadow = true;
       road.add(curb);
     }
@@ -2824,11 +2866,71 @@ export function createBikeScene(): BikeController {
         leaf2.position.set(0.4, 1.7, 0.2);
         leaf2.scale.setScalar(0.7);
         tree.add(leaf2);
-        tree.position.set(side * (4.6 + rand() * 4.5), 0, -i * 8 - rand() * 3);
-        tree.scale.setScalar(0.8 + rand() * 0.7);
+        // 现实还原规格 §3.4：成年行道树 6–12m（基础树高约 3.2m × 1.9–3.7）
+        tree.position.set(side * (5.2 + rand() * 4.5), 0, -i * 8 - rand() * 3);
+        tree.scale.setScalar(1.9 + rand() * 1.8);
         road.add(tree);
       }
     }
+    // 现实还原规格 §3.4 环境要素：波形梁护栏（路侧 ~0.5m，梁高 ~0.62–0.75m）
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ab, roughness: 0.45, metalness: 0.55 });
+    const postGeo = new THREE.BoxGeometry(0.08, 0.72, 0.08);
+    const railBeamGeo = new THREE.BoxGeometry(0.06, 0.30, 300);
+    for (const side of [-1, 1]) {
+      const beam = new THREE.Mesh(railBeamGeo, railMat);
+      beam.position.set(side * 4.15, 0.62, -80);
+      road.add(beam);
+      const posts = new THREE.InstancedMesh(postGeo, railMat, 76);
+      const postMatrix = new THREE.Matrix4();
+      for (let i = 0; i < 76; i += 1) {
+        postMatrix.makeTranslation(side * 4.15, 0.36, -2 - i * 4);
+        posts.setMatrixAt(i, postMatrix);
+      }
+      posts.instanceMatrix.needsUpdate = true;
+      road.add(posts);
+    }
+    // 标志牌：每 100m 一块（3 块），立柱 + 蓝底白边矩形牌
+    const signPoleGeo = new THREE.CylinderGeometry(0.035, 0.035, 2.4, 10);
+    const signPoleMat = new THREE.MeshStandardMaterial({ color: 0x8f9aa3, roughness: 0.5, metalness: 0.5 });
+    const signBoardMat = new THREE.MeshStandardMaterial({ color: 0x2f6fb0, roughness: 0.5 });
+    const signInnerMat = new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.6 });
+    const signBoardGeo = new RoundedBoxGeometry(0.62, 0.62, 0.03, 2, 0.03);
+    const signInnerGeo = new RoundedBoxGeometry(0.46, 0.46, 0.035, 2, 0.03);
+    for (const z of [-24, -124, -224]) {
+      const sign = new THREE.Group();
+      const pole = new THREE.Mesh(signPoleGeo, signPoleMat);
+      pole.position.y = 1.2;
+      sign.add(pole);
+      const board = new THREE.Mesh(signBoardGeo, signBoardMat);
+      board.position.set(0, 2.15, 0.02);
+      sign.add(board);
+      const inner = new THREE.Mesh(signInnerGeo, signInnerMat);
+      inner.position.set(0, 2.15, 0.03);
+      sign.add(inner);
+      sign.position.set(4.75, 0, z);
+      road.add(sign);
+    }
+    // 远景建筑剪影：低模盒体带（16–30m 外侧，受场景雾影响）
+    const buildingMat = new THREE.MeshStandardMaterial({ color: 0x4a5563, roughness: 0.95, metalness: 0.05 });
+    const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
+    const buildingCount = 28;
+    const buildings = new THREE.InstancedMesh(buildingGeo, buildingMat, buildingCount);
+    const bMatrix = new THREE.Matrix4();
+    const bPos = new THREE.Vector3();
+    const bScale = new THREE.Vector3();
+    const bQuat = new THREE.Quaternion();
+    for (let i = 0; i < buildingCount; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const width = 3 + rand() * 5;
+      const depth = 3 + rand() * 5;
+      const height = 8 + rand() * 20;
+      bPos.set(side * (16 + rand() * 14), height / 2, -8 - Math.floor(i / 2) * 12 - rand() * 6);
+      bScale.set(width, height, depth);
+      bMatrix.compose(bPos, bQuat, bScale);
+      buildings.setMatrixAt(i, bMatrix);
+    }
+    buildings.instanceMatrix.needsUpdate = true;
+    road.add(buildings);
     roadGroup = road;
     road.visible = false;
     scene.add(road);
@@ -3151,6 +3253,7 @@ export function createBikeScene(): BikeController {
     logoTexture.dispose();
     paintSurface.bump.dispose();
     paintSurface.roughness.dispose();
+    sparkleNormal.dispose();
     brushedRoughness.dispose();
     groupBrushed.dispose();
     cassetteBrushed.dispose();

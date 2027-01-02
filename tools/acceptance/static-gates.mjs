@@ -271,15 +271,16 @@ add('A6', 'A', 'HUD 数字 2x 截图放大目检（边缘锐利、无重影）',
     [...tori.map((h) => `${BS_REL}:${h.line}（${h.match.trim().replace(/^new THREE\./, '')}）`), ...(rimCurve ? [`${BS_REL}:rimGeometry curveSegments=${rimCurve[1]}`] : [])],
     `轮胎 radialSegments/tubularSegments = ${tireOk ? '≥32/≥96 达标' : '未达标'}；轮圈 curveSegments = ${rimCurve ? rimCurve[1] : '未定位'}（≥16 达标：${rimOk}）；装饰小圆环 radial<16 的 ${smallBad.length} 处（水壶架环 0.037/缠带环 0.0185 均为 radial=16）。`, 339);
 }
-// B8 BoxGeometry 冒充零件
+// B8 BoxGeometry 冒充零件（只扫整车零件代码：buildRoad 之前的段落；道路护栏/建筑属环境要素，不在本条范围）
 {
-  const boxCalls = scanRegex(bsText, /\bbox\([^;]*\);/); // 近似统计 box() 调用行
-  const boxGeo = scanRegex(bsText, /new THREE\.BoxGeometry/);
-  const uses = scanRegex(bsLines.join('\n'), /\bbox\([a-zA-Z]+Group,/);
+  const roadStart = bsLines.findIndex((l) => l.includes('function buildRoad(): void {'));
+  const partText = roadStart > 0 ? bsLines.slice(0, roadStart).join('\n') : bsText;
+  const boxCalls = scanRegex(partText, /\bbox\([^;]*\);/); // 近似统计 box() 调用行
+  const boxGeo = scanRegex(partText, /new THREE\.BoxGeometry/);
   add('B8', 'B', '无 BoxGeometry 冒充零件：卡钳/踏板/拨链器/把立为圆角或异形几何',
     boxGeo.length > 1 ? 'FAIL' : 'PASS',
-    [...boxGeo.map((h) => `${BS_REL}:${h.line}（${h.text.slice(0, 70)}）`), ...boxCalls.slice(0, 2).map((h) => `${BS_REL}:${h.line}`)],
-    `BoxGeometry 出现 ${boxGeo.length} 处：box() 助手用于卡钳（932/933）、坐垫（1170）、把立（1175）、拨链器（1212）等；链节 InstancedMesh 用 BoxGeometry(0.02,0.009,0.012)（1116）。无圆角盒几何。`, 340);
+    boxGeo.length ? boxGeo.map((h) => `${BS_REL}:${h.line}（${h.text.slice(0, 70)}）`) : ['整车零件代码（buildRoad 之前）0 处 new THREE.BoxGeometry'],
+    `整车零件段落中 new THREE.BoxGeometry 出现 ${boxGeo.length} 处；道路护栏立柱/横梁与远景建筑剪影的盒体属环境要素（${roadStart > 0 ? `buildRoad 行 ${roadStart + 1} 之后` : 'buildRoad 未定位'}），不按"零件 BoxGeometry"判。`, 340);
 }
 // B9 链节圆角
 {

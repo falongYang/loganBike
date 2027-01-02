@@ -22,14 +22,14 @@ LOGAN TARMAC SL8
 全能竞赛 · stack Δ +0.2mm · reach Δ +0.8mm
 stack +0.2mm · 在 ±10mm 内
 reach +0.8mm · 在 ±10mm 内
-当前车架
+点击应用为当前车架 →
 #2
 LOGAN AETHOS
 91.8 分
 轻量爬坡 · stack Δ -4.8mm · reach Δ +2.8mm
 stack -4.8mm · 在 ±10mm 内
 reach +2.8mm · 在 ±10mm 内
-点击应用为当前车架 →
+当前车架
 #3
 LOGAN TARMAC SL7
 85.0 分

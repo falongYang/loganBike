@@ -1349,7 +1349,8 @@ function formatSavedAt(savedAt: number): string {
 .page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  /* H5 tabBar 50px + 导航栏 44px 由 uni-app 注入 --window-bottom/--window-top：按可视区定高，避免底部内容被 tabBar 遮挡 */
+  height: calc(100vh - var(--window-top, 0px) - var(--window-bottom, 0px));
   background: var(--lb-bg);
 }
 

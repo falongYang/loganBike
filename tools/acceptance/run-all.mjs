@@ -116,7 +116,7 @@ const goals = [
     detail: `静态符号 presence 初筛（apps/uniapp/src）：F-NEW-001..012 present ${newItems.filter((i) => i.status === 'present').length}/12（missing ${newItems.filter((i) => i.status === 'missing').length}，partial ${newItems.filter((i) => i.status === 'partial').length}）——` +
       `P0 项：${newItems.filter((i) => i.level === 'P0').map((i) => `${i.id}=${i.status}`).join('，')}；` +
       `角色形象 P0 9 条：${roleItems.map((i) => `${i.id}=${i.status}`).join('，')}；` +
-      `视角与人物管理 AC 23 条 present ${acItems.filter((i) => i.status === 'present').length}，第一人称（AC-1.1..1.5）、riderGroup/IK（AC-R.1..6）全部 missing/partial；` +
+      `视角与人物管理 AC 23 条 present ${acItems.filter((i) => i.status === 'present').length}（非 present：${acItems.filter((i) => i.status !== 'present').map((i) => `${i.id}=${i.status}`).join('、') || '无'}）；` +
       `注意：presence 只是初筛，present ≠ 行为通过，全部条目仍需 e2e 动态断言与人工目检。`
   },
   {
@@ -126,9 +126,9 @@ const goals = [
     failedCount: sFails.length + notPresent(legacyItems.filter((i) => ['workshop', 'paint', 'fitting', 'hud'].includes(i.category))).length,
     unknownCount: sUnknown.length,
     detail: `视觉静态门禁 37 项：PASS ${sSum.pass ?? '?'} / FAIL ${sSum.fail ?? '?'} / UNKNOWN ${sSum.unknown ?? '?'}（通过率 ${sSum.passRate ?? '?'}%）；A 组红线 FAIL ${sSum.groups?.A?.fail ?? '?'}、B 组 3D 打磨 FAIL ${sSum.groups?.B?.fail ?? '?'}、C 组组件规范 FAIL ${sSum.groups?.C?.fail ?? '?'}、D 组可访问性 FAIL ${sSum.groups?.D?.fail ?? '?'}；` +
-      `C 组：无 --lb-* token、圆角/阴影/时长 token 未落地、全来源 0 条 :hover/:active/transition/focus-visible/backdrop-filter；` +
-      `页面元素：workshop 缺少几何对比表/聚焦/查看模式/自动旋转/摄影/保存/指标悬浮/Toast；paint 缺少三页签/配色分区/色值/分拼/漆料/LOGO；fitting/hud 无任何交互元素（占位页）。` +
-      `另 ${sUnknown.length} 项需目检/实测（HUD 2x 截图、paint 渐变 banding、CSS reduced-motion），不计通过。`
+      `C 组 FAIL：${sChecks.filter((c) => c.group === 'C' && c.status === 'FAIL').map((c) => `${c.id} ${c.title}`).join('；') || '无'}；` +
+      `现状页面元素非 present：${legacyItems.filter((i) => i.status !== 'present').map((i) => `${i.id}(${i.status})`).join('、') || '无'}；` +
+      `另 ${sUnknown.length} 项需目检/实测（${sUnknown.map((c) => `${c.id} ${c.title}`).join('；')}），不计通过。`
   }
 ];
 

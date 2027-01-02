@@ -38,6 +38,14 @@ function findFirst(re) {
   }
   return null;
 }
+function findWithSuffix(re, suffix) {
+  for (const [rf, t] of TEXTS) {
+    if (suffix && !rf.endsWith(suffix)) continue;
+    const hits = scanRegex(t, re);
+    if (hits.length) return { file: rf, line: hits[0].line, text: hits[0].text };
+  }
+  return null;
+}
 function findIn(relFile, re) {
   const t = TEXTS.get(relFile) || read(path.join(ROOT, relFile));
   const hits = scanRegex(t, re);
@@ -68,6 +76,7 @@ function evaluate(clauses, fileScope) {
     let hit;
     const scope = c.fileScope || fileScope;
     if (scope) hit = findIn(scope, c.re);
+    else if (c.fileSuffix) hit = findWithSuffix(c.re, c.fileSuffix);
     else hit = findFirst(c.re);
     const satisfied = c.absent ? !hit : Boolean(hit);
     let evidence;
@@ -411,9 +420,19 @@ addItem('P0-8', 'role', '分享链接 #b=…&a=… 双段编码 + 旧链接兼�
   R(/[#&]a=|encodeAvatar|avatarToken/, 'a= 形象段编码'),
   OPT(/decodeBuildState|encodeBuildState/, '旧 #b= 编解码')
 ], { specRef: `${AV} L293`, testRe: /#b=.*&a=|encodeAvatar/ });
-addItem('P0-9', 'role', '照片上传入口暂不开放（P1），不出现死入口', 'P0', [
-  R(/photo-upload|avatar-upload|照片上传|uploadPhoto|type="file"/, '照片上传入口', { absent: true })
-], { specRef: `${AV} L294`, testRe: /avatar|Avatar/, note: '"不出现死入口"为负向断言：全源码 0 命中即满足本条；role.vue 为占位页，不含任何上传控件。' });
+// 裁决（2027-01-02）：规格 P0-9 原口径"照片上传入口暂不开放（P1）"只针对 P0 阶段；实现已进入 P1
+// （role.vue 照片生成形象卡 + lib/photo-heuristics.ts 本地启发式管线 + tests/photo-heuristics.test.ts），
+// 门禁口径改为：P1 入口可用且不是死入口 + 隐私红线（本地内存处理，无网络外传/无摄像头采集）。
+const PHOTO_LIB = 'apps/uniapp/src/lib/photo-heuristics.ts';
+addItem('P0-9', 'role', '照片/视频上传入口：P1 本地管线已开放且可用（入口在位、处理函数在位、无网络外传/无摄像头采集）', 'P0', [
+  R(/data-testid="role-photo-pick"/, '照片选择入口 role-photo-pick', { fileScope: role.rel }),
+  R(/data-testid="role-photo-pick-video"/, '视频选择入口 role-photo-pick-video', { fileScope: role.rel }),
+  R(/onPhotoFileChange|onVideoFileChange/, '文件 change 处理函数', { fileScope: role.rel }),
+  R(/createImageBitmap/, '本机内存解析 createImageBitmap', { fileScope: role.rel }),
+  R(/photo-heuristics/, '本地启发式管线模块引用', { fileScope: role.rel }),
+  { re: /fetch\(|XMLHttpRequest|axios|sendBeacon|uni\.uploadFile|getUserMedia|captureImage/, label: '无网络外传/摄像头采集（role.vue）', absent: true, fileScope: role.rel },
+  { re: /fetch\(|XMLHttpRequest|axios|sendBeacon|uni\.uploadFile|getUserMedia|captureImage/, label: '无网络外传/摄像头采集（photo-heuristics.ts）', absent: true, fileScope: PHOTO_LIB }
+], { specRef: `${AV} L294`, testRe: /photo|Photo|heuristic/, note: 'P0 阶段原口径"暂不开放"已由 P1 实现替代（开发会话在制，role.vue 未提交）；动态行为（确认页、低置信度拒绝、视频抽帧）由其自测与 lead 动态探针覆盖。' });
 
 // ───────────────────── 汇总与输出 ─────────────────────
 const counts = tally(items, 'status');

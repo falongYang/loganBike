@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2027-01-02T21:56:30+08:00",
+    "generatedAt": "2027-01-02T22:43:24+08:00",
     "script": "tools/acceptance/feature-gates.mjs",
     "target": "apps/uniapp/src（最终交付形态）",
     "sources": [
@@ -392,7 +392,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2668"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2708"
         }
       ],
       "tests": [],
@@ -418,7 +418,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2721"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2761"
         }
       ],
       "tests": [],
@@ -444,7 +444,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3112"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3214"
         }
       ],
       "tests": [],
@@ -612,7 +612,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2460"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2495"
         }
       ],
       "tests": [],
@@ -690,7 +690,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1415"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:1450"
         }
       ],
       "tests": [],
@@ -811,7 +811,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2837"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2939"
         }
       ],
       "tests": [],
@@ -837,7 +837,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2989"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3091"
         }
       ],
       "tests": [],
@@ -934,7 +934,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2920"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3022"
         }
       ],
       "tests": [],
@@ -1322,7 +1322,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3067"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3169"
         }
       ],
       "tests": [],
@@ -1348,7 +1348,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3087"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3189"
         }
       ],
       "tests": [
@@ -1369,14 +1369,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3027"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3129"
         },
         {
           "label": "车体摆幅 swayAmp",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3016"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3118"
         }
       ],
       "tests": [],
@@ -1560,7 +1560,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2976"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3078"
         }
       ],
       "tests": [
@@ -1581,7 +1581,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2912"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3014"
         }
       ],
       "tests": [],
@@ -1600,7 +1600,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2942"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3044"
         }
       ],
       "tests": [],
@@ -1654,7 +1654,7 @@
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3112"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3214"
         }
       ],
       "tests": [
@@ -1675,14 +1675,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2965"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:3067"
         },
         {
           "label": "场景层 reducedMotion 硬切（仅跟拍 lerp）",
           "optional": true,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2565"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2605"
         }
       ],
       "tests": [
@@ -1703,14 +1703,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2533"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2573"
         },
         {
           "label": "四个 rider 预设机位",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2125"
         }
       ],
       "tests": [],
@@ -1748,7 +1748,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2125"
         }
       ],
       "tests": [],
@@ -1767,7 +1767,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2125"
         }
       ],
       "tests": [],
@@ -1786,7 +1786,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2125"
         }
       ],
       "tests": [],
@@ -1861,7 +1861,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2674"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2714"
         }
       ],
       "tests": [],
@@ -1909,7 +1909,7 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2125"
         }
       ],
       "tests": [
@@ -1991,14 +1991,14 @@
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2090"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2125"
         },
         {
           "label": "静态骑行姿态",
           "optional": false,
           "absent": false,
           "satisfied": true,
-          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2422"
+          "evidence": "apps/uniapp/src/lib/bikeScene.ts:2457"
         }
       ],
       "tests": [],
@@ -2057,12 +2057,54 @@
     {
       "id": "P0-9",
       "category": "role",
-      "title": "照片上传入口暂不开放（P1），不出现死入口",
+      "title": "照片/视频上传入口：P1 本地管线已开放且可用（入口在位、处理函数在位、无网络外传/无摄像头采集）",
       "level": "P0",
       "status": "present",
       "evidence": [
         {
-          "label": "照片上传入口",
+          "label": "照片选择入口 role-photo-pick",
+          "optional": false,
+          "absent": false,
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/role/role.vue:126"
+        },
+        {
+          "label": "视频选择入口 role-photo-pick-video",
+          "optional": false,
+          "absent": false,
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/role/role.vue:129"
+        },
+        {
+          "label": "文件 change 处理函数",
+          "optional": false,
+          "absent": false,
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/role/role.vue:1416"
+        },
+        {
+          "label": "本机内存解析 createImageBitmap",
+          "optional": false,
+          "absent": false,
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/role/role.vue:727"
+        },
+        {
+          "label": "本地启发式管线模块引用",
+          "optional": false,
+          "absent": false,
+          "satisfied": true,
+          "evidence": "apps/uniapp/src/pages/role/role.vue:803"
+        },
+        {
+          "label": "无网络外传/摄像头采集（role.vue）",
+          "optional": false,
+          "absent": true,
+          "satisfied": true,
+          "evidence": "0 命中（符合\"不出现\"要求）"
+        },
+        {
+          "label": "无网络外传/摄像头采集（photo-heuristics.ts）",
           "optional": false,
           "absent": true,
           "satisfied": true,
@@ -2070,10 +2112,9 @@
         }
       ],
       "tests": [
-        "tests/avatar.test.ts:4",
-        "tests/photo-heuristics.test.ts:8"
+        "tests/photo-heuristics.test.ts:10"
       ],
-      "note": "\"不出现死入口\"为负向断言：全源码 0 命中即满足本条；role.vue 为占位页，不含任何上传控件。",
+      "note": "P0 阶段原口径\"暂不开放\"已由 P1 实现替代（开发会话在制，role.vue 未提交）；动态行为（确认页、低置信度拒绝、视频抽帧）由其自测与 lead 动态探针覆盖。",
       "specRef": "docs/spec/角色形象系统规格.md P0 L294"
     }
   ]

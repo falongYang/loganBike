@@ -27,9 +27,10 @@ async function snap(name) {
 async function step(label, fn) { try { await fn(); } catch (e) { console.log('STEP FAIL [' + label + ']: ' + e.message.slice(0, 200)); } }
 async function clickTab(label, wait = 2200) {
   // tabbar 在底部：用 role/文字定位可见的 tab 项
+  // HUD 遥测数字每帧变化导致按钮 box 不稳定，Playwright 可点击性检查会超时；这里统一用原生 click 派发
   const loc = page.locator('uni-tabbar .uni-tabbar__label, .uni-tabbar__label').filter({ hasText: label }).first();
-  if (await loc.count()) { await loc.click({ timeout: 4000 }); }
-  else { await page.getByText(label, { exact: true }).last().click({ timeout: 4000 }); }
+  if (await loc.count()) { await loc.evaluate((el) => el.click()); }
+  else { await page.getByText(label, { exact: true }).last().evaluate((el) => el.click()); }
   await page.waitForTimeout(wait);
 }
 
@@ -114,7 +115,9 @@ await step('hud tab', async () => {
   console.log('hud riding speed =', sp, 'cadence =', cd);
   await snap('06b-hud-riding');
   // 结束试骑：应退出骑乘场景回摄影棚且不黑屏
-  if (await t.count()) { await t.click({ timeout: 4000 }); await page.waitForTimeout(1400); await snap('07-hud-ended'); }
+  if (await t.count()) { await t.evaluate((el) => el.click()); await page.waitForTimeout(1400); await snap('07-hud-ended');
+    const after = await page.locator('[data-testid="hud-speed"]').first().innerText().catch(() => '');
+    console.log('hud toggle after ended text =', (await t.innerText().catch(() => '')).trim(), '| speed =', after.trim()); }
 });
 
 await step('role tab', async () => {
@@ -170,7 +173,11 @@ await step('role fit', async () => {
     await page.waitForTimeout(600);
     const score1 = (await page.locator('[data-testid="role-fit-score"]').first().innerText().catch(() => '')).trim();
     const weights = (await page.locator('[data-testid="role-weights"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 140);
+    await page.locator('[data-testid="role-recommend-btn"]').first().evaluate((el) => el.click());
+    await page.waitForTimeout(500);
     const hl = await page.locator('[data-testid^="role-highlight-"]').count();
+    const hlText = (await page.locator('[data-testid="role-highlights"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 220);
+    console.log('role highlights text =', hlText);
     console.log('role-fit score =', score1, '| weights =', weights, '| highlights =', hl);
     await snap('11-rolefit-climber');
     await page.locator('[data-testid="role-chip-sprinter"]').first().click({ timeout: 4000 });
@@ -178,6 +185,13 @@ await step('role fit', async () => {
     const score2 = (await page.locator('[data-testid="role-fit-score"]').first().innerText().catch(() => '')).trim();
     console.log('role-fit sprinter score =', score2);
     await snap('11b-rolefit-sprinter');
+    // 前面兼容性步骤可能把配置留在 AETHOS+ULTEGRA 的 error 态；切回 DURA-ACE 套件使配置合规后再保存
+    const gs = page.locator('[data-testid="groupset-option"]');
+    const gn = await gs.count();
+    for (let i = 0; i < gn; i++) {
+      const t = (await gs.nth(i).innerText()).toUpperCase();
+      if (t.includes('DURA-ACE')) { await gs.nth(i).evaluate((el) => el.click()); await page.waitForTimeout(600); break; }
+    }
     const save = page.locator('[data-testid="garage-save"]').first();
     await save.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await save.click({ timeout: 4000 }).catch(async () => { await save.evaluate((el) => el.click()); });
